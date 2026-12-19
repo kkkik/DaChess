@@ -75,6 +75,11 @@ struct Move: Equatable, Codable, Hashable {
 
     // Castling uses king-to-rook input even if the king is already on c/g.
     var target: Int { castleRook ?? to }
+    // If the king travels at least two files, its landing square cannot also
+    // describe a normal king move. Keep king-to-rook input for every layout.
+    func accepts(_ square: Int) -> Bool {
+        square == target || (castleRook != nil && square == to && abs(from - to) >= 2)
+    }
     var rookEnd: Int { to + (to % 8 == 6 ? -1 : 1) }
 }
 

@@ -61,7 +61,7 @@ struct BoardView: View {
             ForEach(0..<64, id: \.self) { s in
                 let occupant = items.first { $0.square == s }
                 let probe = probes.contains(s)
-                let hint = moves.first { $0.target == s }
+                let hint = moves.first { $0.accepts(s) }
                 tile(s, seen: visible.contains(s), target: hint, check: checked == s, probe: probe)
                     .frame(width: cell, height: cell)
                     .accessibilityElement(children: .ignore)

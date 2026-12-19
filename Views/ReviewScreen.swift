@@ -77,23 +77,29 @@ struct ReviewScreen: View {
     @State private var coach: Coaching?
     @State private var warning: String?
     @State private var preferences = false
+    @State private var scrollToMove = false
     var l: Language { game.lang }
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { proxy in
+          ScrollView {
             VStack(spacing: 16) {
                 if rows.isEmpty && warning == nil {
                     progressView
                 } else if rows.indices.contains(index) {
                     overview
-                    selected(rows[index])
+                    selected(rows[index]).id("comparison")
                     cloudPanel
                     moves
                 }
-                if let warning {
+                if let warning, rows.isEmpty {
                     Text(warning).font(.subheadline).foregroundStyle(.orange)
                 }
             }.padding(16).frame(maxWidth: 610).frame(maxWidth: .infinity)
+          }
+          .onChange(of: scrollToMove) { _, _ in
+              withAnimation(.easeOut(duration: 0.28)) { proxy.scrollTo("comparison", anchor: .top) }
+          }
         }
         .navigationTitle(l("Game review", "تحليل المباراة")).navigationBarTitleDisplayMode(.inline)
         .task {
@@ -121,9 +127,12 @@ struct ReviewScreen: View {
             processed = 0
             warning = nil
             do {
-                coach = try await Groq.analyze(rows, result: game.result, l: l, key: key) { count in
+                let report = try await Groq.analyze(rows, result: game.result, l: l, key: key) { count in
                     await MainActor.run { processed = count }
                 }
+                for note in report.notes { rows[note.ply - 1].grade = note.grade }
+                coach = report
+                scrollToMove.toggle()
             } catch Groq.Failure.credentials {
                 warning = l("Check the Groq key in Settings.", "تحقق من مفتاح Groq في الإعدادات.")
             } catch Groq.Failure.limit {
@@ -170,6 +179,14 @@ struct ReviewScreen: View {
                             Text("\(rows.filter { $0.grade == grade }.count)")
                                 .font(.system(.title2, design: .rounded, weight: .bold))
                             Text(grade.label(l)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+                            HStack(spacing: 4) {
+                                ForEach(Side.allCases, id: \.self) { color in
+                                    Circle().fill(color == .white ? Color.white : Color.black)
+                                        .frame(width: 8, height: 8).overlay(Circle().stroke(.gray, lineWidth: 0.5))
+                                    Text(String(rows.filter { $0.grade == grade && $0.before.turn == color }.count))
+                                        .font(.caption2.monospacedDigit())
+                                }
+                            }
                         }.frame(maxWidth: .infinity).padding(.vertical, 9)
                             .foregroundStyle(grade.color)
                             .background(grade.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
@@ -236,6 +253,7 @@ struct ReviewScreen: View {
                         .frame(maxWidth: .infinity)
                 }.buttonStyle(.bordered)
             }
+            if let warning { Text(warning).font(.footnote).foregroundStyle(.orange) }
             Text(l("Estimated move quality from a time-limited search. AI explanations can be wrong.",
                    "التصنيفات تقديرية وتعتمد على بحث محدود الوقت. قد يخطئ الشرح الآلي."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -252,6 +270,7 @@ struct ReviewScreen: View {
             ForEach(rows) { row in
                 Button {
                     jump(row.id)
+                    scrollToMove.toggle()
                 } label: {
                     HStack {
                         Text(String(row.id / 2 + 1)).foregroundStyle(.secondary)

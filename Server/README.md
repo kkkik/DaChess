@@ -1,10 +1,10 @@
 # Guest matchmaking · مطابقة الضيوف
 
-يقترن أول لاعبين ينتظران على الخادم نفسه مع إعدادات وقت متطابقة. يختار الخادم اللون والوضعية عشوائيًا ويتحقق من النقلات. لا حسابات أو دردشة أو تقييم عام. استخدم اسمًا مستعارًا فقط. شغّل الخدمة خلف HTTPS وأضف رابطًا ينتهي بـ `/match` إلى إعدادات اللعبة. يجب أن يستخدم اللاعبان الرابط نفسه.
+يقترن أول لاعبين ينتظران على الخادم نفسه مع إعدادات وقت ونمط متطابقة. حدّث الخادم عند استخدام الإصدار الثالث لتفعيل الانسحاب والأنماط الجديدة. يختار الخادم اللون والوضعية عشوائيًا ويتحقق من النقلات. لا حسابات أو دردشة أو تقييم عام. استخدم اسمًا مستعارًا فقط. شغّل الخدمة خلف HTTPS وأضف رابطًا ينتهي بـ `/match` إلى إعدادات اللعبة. يجب أن يستخدم اللاعبان الرابط نفسه.
 
 ## Run one instance
 
-The Swift process owns in-memory queues grouped by time control. A Python 3.10+ standard-library HTTP adapter serializes requests to it. Build from the repository root on Linux with Swift 5.9+ or macOS with Xcode.
+The Swift process owns in-memory queues grouped by variant and time control. A Python 3.10+ standard-library HTTP adapter serializes requests to it. Build from the repository root on Linux with Swift 5.9+ or macOS with Xcode.
 
 ```sh
 swiftc -O Models/*.swift Engine/*.swift Server/main.swift -o Server/arbiter
@@ -52,8 +52,8 @@ Keep port 9000 private. In the app, choose Online and enter `https://play.exampl
 
 ## Protocol and limits
 
-- POST JSON to /match. Join with `{"name":"Falcon","ply":0}`. Store the returned private random token in memory. For timed pairing include `"tempo":{"seconds":300,"increment":2}` in the join request. The server starts both banks at pairing, checks active elapsed time before accepting a move and returns remaining seconds under `clock.white` and `clock.black`. Poll once per second while waiting, or every 250ms during timed play, with `{"token":"…","ply":0}`.
+- POST JSON to /match. Join with `{"name":"Falcon","ply":0}`. Store the returned private random token in memory. Join with `"variant":"standard"`, `"variant":"catalog"` or `"variant":"intelligence"`. Missing variant means catalog for legacy clients. For timed pairing include `"tempo":{"seconds":300,"increment":2}` in the join request. The server starts both banks at pairing, checks active elapsed time before accepting a move and returns remaining seconds under `clock.white` and `clock.black`. Poll once per second while waiting, or every 250ms during timed play, with `{"token":"…","ply":0}`.
 - When paired, replies include the opponent alias, start ID, side (white 0, black 1) and moves missing since the supplied ply. Both clients replay legal moves from that ID. Submit a move with the same token and current ply plus `"move":{"from":12,"to":28}` for e2–e4. The Swift Move type includes optional promotion, castling rook and en passant fields.
-- A move is accepted only at the current ply, on the sender's turn, and after validation by the shared engine. Old sequence numbers retrieve missed events without replaying a move twice. To leave, send `"leave":true`.
+- A move is accepted only at the current ply, on the sender's turn, and after validation by the shared engine. Old sequence numbers retrieve missed events without replaying a move twice. To resign, send `"resign":true` with the current token and ply. The server determines the resigning side, freezes time and returns `resigned` to both clients. Repeated submissions are idempotent. To leave, send `"leave":true`.
 - Names are unverified, non-unique and shared with the peer. A server can see network addresses, display names and game traffic. No chat, accounts, advertising, telemetry, database or persistent ratings. Do not log bodies or tokens. Use a trusted host and a pseudonym.
 - This is a small single-process service for casual games. It admits up to 512 guests. Stale sessions expire after 60 seconds of inactivity on the next request. Restarting clears all games. Suspending iOS for over a minute can disconnect a match. Use one instance per queue. Shared state and moderation controls are needed before running a large public community.

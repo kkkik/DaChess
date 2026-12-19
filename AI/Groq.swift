@@ -67,8 +67,9 @@ enum Groq {
         You are a chess coach. Write exclusively in \(l.ar ? "Arabic" : "English"). Return one JSON object with
         summary (a concise whole-game lesson based on the supplied transcript) and notes (an array with one
         object for each requested ply, each containing integer ply, grade in English and explanation).
-        Allowed grades are bad, good, strong and brilliant. For each move use the supplied loss in centipawns:
-        bad >=100, good 21-99, strong 0-20. Only use brilliant for a validated sacrifice marked brilliant.
+        For every ply choose exactly one lowercase grade from its allowed list. Use the actual follow-up
+        and positional context for close calls. Loss is in centipawns. Prefer bad for substantial errors
+        and brilliant only for a challenging sound sacrifice. Do not penalize a good move for a later error.
         Use the current board, earlier moves, actual replies and later consequences. For each explanation write
         at most two specific sentences about the move and the verified alternative. Do not invent variations.
         Local evaluations are from the mover's perspective; +/-500000 or beyond means forced mate.
@@ -93,7 +94,7 @@ enum Groq {
                 return flags.isEmpty ? nil : coordinate(s) + flags
             }.joined(separator: ",")
             let c = item.comparison
-            return "ply \(item.id+1) \(p.turn) before \(board) \(limited) played \(item.notation) score \(c.playedScore) best \(item.suggestion) score \(c.score) loss \(c.loss) grade \(item.grade.rawValue) depth \(c.depth)"
+            return "ply \(item.id+1) \(p.turn) before \(board) \(limited) played \(item.notation) score \(c.playedScore) best \(item.suggestion) score \(c.score) loss \(c.loss) allowed \(item.allowed.map(\.rawValue).joined(separator: ",")) depth \(c.depth)"
         }.joined(separator: "\n")
         let user = """
         \(first.kind.rawValue) opening \(first.id) \(first.rules). Result \(l.result(result)).
@@ -117,7 +118,7 @@ enum Groq {
         for (i, index) in range.enumerated() {
             let note = result.notes[i]
             guard note.ply == index + 1, !note.explanation.isEmpty, note.explanation.count <= 1400,
-                  note.grade == rows[index].grade else { throw Failure.invalid }
+                  rows[index].allowed.contains(note.grade) else { throw Failure.invalid }
         }
         return result
     }

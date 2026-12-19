@@ -44,8 +44,19 @@ struct TurnReview: Identifiable {
     let played: Move
     let notation: String
     let comparison: Comparison
-    let grade: Grade
+    var grade: Grade
     let suggestion: String
+    // Let the coach consider positional context around borderline thresholds,
+    // but never manufacture a brilliant move or excuse a large tactical loss.
+    var allowed: [Grade] {
+        if grade == .brilliant { return [.brilliant, .strong] }
+        switch comparison.loss {
+        case 11...30: return [.strong, .good]
+        case 80...125: return [.good, .bad]
+        default: return [grade]
+        }
+    }
+
     var whiteScore: Int { comparison.playedScore * before.turn.step }
 
     func board(best: Bool) -> Position {

@@ -1,17 +1,19 @@
-# Dachess · Chess1048
+# DaChess · Chess1048
 
-An iPhone and iPad chess game in Swift and SwiftUI, for iOS 17+. The app appears as **Dachess**. The project, scheme, target and archive use **Chess1048**.
+An iPhone and iPad chess game in Swift and SwiftUI, for iOS 17+. The app appears as **DaChess**. The project, scheme, target and archive use **Chess1048**.
 
-## Dachess 2.0
+## DaChess 3.0
 
-The home screen pairs a crystal knight with illustrated rivals. Pick a bot portrait, tap its Elo to adjust strength, and open the clock beside Play now. The nine presets combine the optional rules independently of the opening. For standard chess select Classic and opening #518.
+Pick **Standard** for traditional chess from the first screen. It is the default. **Chess1048** offers the 1,048-position catalog. **Intelligence** is a separate game with 16 pawns, a queen and two chancellors per side. Each chancellor replaces a knight and can move as a rook or a knight. Fusion is always active in this game. Combine two pawns to select a bishop or knight. Merge a pawn with a bishop to make a rook, and a pawn with a rook for a queen. One fusion takes a full turn.
 
-The match screen puts a scrolling move strip above the board, with an avatar, capture tray, material estimate and clock for each side. The tray and move strip stay hidden for active fog games. Use the glass toolbar to flip the board, read the guide or change its appearance. Checkmate marks the winning king. Offline players can replay the same opening after the result.
+The board has high-contrast vector pieces, separate move, capture, castling, check and checkmate sounds, and a falling crown on the mated king. Use the gear to mute audio. Silent mode is respected. Reduce Motion disables the falling animation. Select the flag and confirm to resign. A resignation freezes the clock, awards the win to the other side and ends the game. In a local game the active side resigns. In a bot game the human can resign while the opponent thinks. The match server adjudicates online resignations.
 
 ## بالعربية
 
 - أدخل اسم عرض مستعارًا بلا حساب. بدّل بين العربية والإنجليزية من الشريط العلوي. تتبع القوائم اتجاه اللغة وتظل إحداثيات الشطرنج ثابتة.
-- اختر بوتًا من ١٤ خصمًا، منهم القط والأرنب وStockcat وBobbyFischer، أو حدّد قوة تقريبية بين ٢٠٠ و٢٦٠٠. يبدأ تقييمك المحلي من ١٠٠٠. لا تُحتسب إلا مباريات البوت المكتملة.
+- «اعتيادي» هو الشطرنج التقليدي ويظهر مباشرة. «شطرنج الذكاء» يبدأ لكل لاعب بـ١٦ بيدقًا وملكة ووزيرين يتحركان كالرخ والحصان. ادمج بيدقين لصنع فيل أو حصان، ثم فيلًا وبيدقًا لصنع رخ، ورخًا وبيدقًا لصنع ملكة.
+- اختر من خصوم يحاكون أساليب بوبي فيشر وماغنوس كارلسن وجون بارثولوميو وغاري كاسباروف. الصعوبة مستقلة عن الشخصية. التقييم المحلي يبدأ من ١٠٠٠.
+- اضغط الراية للانسحاب، أو رمز الترس للتحكم بالصوت وإعداد Groq. بعد انتهاء المباراة اختر «التحليل» وافحص النقلات والبدائل. التحليل المحلي يعمل دون مفتاح. لطلب شرح Groq أدخل مفتاحك في التطبيق فقط، ثم وافق على إرسال بيانات المباراة. قد تُحتسب رسوم من مزوّد الخدمة.
 - اضغط الساعة بجانب «العب الآن» لاختيار ١٠ أو ٣٠ ثانية أو ١ أو ٣ أو ٥ أو ١٠ أو ١٥ أو ٣٠ دقيقة أو بلا وقت. يتيح الوقت المخصص تحديد الدقائق والثواني وزيادة لكل نقلة.
 - اختر اللعب المحلي لشخصين على الجهاز نفسه. تبقى الرقعة ثابتة في اللعب المؤقت ما لم يُفعّل الضباب أو الوهم. يظهر حاجز للخصوصية في اللعب بلا وقت أو عند إخفاء المعلومات. يُسمح بالتراجع عن آخر نقلة مرة واحدة في التدريب فقط.
 - من المظاهر اختر واحدًا من ٢٠ مظهر رقعة و٦ خامات للقطع، أو اختر ألوانًا خاصة. اختر صورة اللاعب من ١٦ صورة بالضغط على اسم العرض.
@@ -38,9 +40,9 @@ Use a nickname of 1–20 characters. Letters, digits, spaces, hyphens and unders
 
 | Mode | Rules and progress |
 | --- | --- |
-| Bots | White against one of 14 AI profiles. Choose a preset or enter an exact target from 200–2600. |
+| Bots | Play White against a simulated chess personality. Adjust difficulty independently from 200–2600. |
 | Local | Timed games share a fixed board unless fog or ghosts require a private handoff. Practice permits one undo including clock restoration. |
-| Online | Two guests in a shared HTTPS queue. Random color and ID, base Chess1048 rules, unrated. A second player and deployed [match service](Server/README.md) are required. |
+| Online | Two guests in a shared HTTPS queue. Same game and time control, random color, unrated. Only the catalog randomizes the ID. No optional rule switches online. A second player and deployed [match service](Server/README.md) are required. |
 
 Tap a piece and its destination or drag it. Select a king then the eligible rook to castle, including positions where a piece already occupies its final square. White finishes with king/rook on c1/d1 or g1/f1, mirrored for Black. The engine handles pins, en passant, four promotion choices, check, checkmate and stalemate. Repetition at three occurrences and 100 quiet plies are automatic draws. Insufficient-material detection is conservative with modifiers. The log includes captures, merges, promotions and void losses.
 
@@ -67,8 +69,8 @@ Elapsed time counts in sheets and background, and while away from an offline tim
 | Pawn + Pawn | Bishop · فيل (B) | Diagonal slider |
 | Pawn + Knight | Vanguard · الطليعة (V) | Knight plus a single pawn step or diagonal capture |
 | Bishop + Knight | Archbishop · رئيس الأساقفة (A) | Bishop and knight |
-| Rook + Knight | Chancellor · المستشار (C) | Rook and knight |
-| Rook + Bishop | Queen · وزير (Q) | Rook and bishop |
+| Rook + Knight | Chancellor · الوزير (C) | Rook and knight |
+| Rook + Bishop | Queen · ملكة (Q) | Rook and bishop |
 | Queen + Pawn | Empress · الإمبراطورة (E) | Queen, plus a knight leap that locks for the next two friendly turns |
 
 **Entropy · الانهيار** counts each distinct square departed or landed on once per move, including the rook during castling. Initial occupation is free. One use shows a crack, two show orange fractures, three create a permanent void. A third landing consumes the arriving piece. A king cannot fall, and castling requires both landing squares to survive. Only knight-style leaps can cross voids.
@@ -81,9 +83,19 @@ Elapsed time counts in sheets and background, and while away from an offline tim
 
 ## Bots and Elo
 
-Rabbit, Cat, Panda, Fox, Turtle, Octopus, Owl, Wolf, Falcon, Cheetah, Orbit, BobbyFischer, Dragon and Stockcat use one native engine with different preferences. The names identify presets. There is no Stockfish dependency or historical player simulation. The engine uses iterative deepening, alpha-beta negamax, capture ordering and evaluation of material, mobility, centralization, fusion, fatigue, loyalty and collapse. Under fog it searches a masked position with visible ghosts represented as pieces. The rules engine always validates the final move.
+Bobby Fischer, Magnus Carlsen, John Bartholomew and Garry Kasparov are illustrative AI profiles. The engine weights mobility, central control, defense or attacking chances differently. Their names and static illustrated portraits do not imply participation, endorsement, historical move replication or official ratings. The 16 original avatar choices remain available to the human player.
 
 The editable number controls depth (1–4 plies), time budget and error distribution. **Bot Elo is an estimate**, with no external calibration. Your device starts at 1000 and uses K = 32. After a completed bot match it adds the rounded value of `32 × (score − 1/(1 + 10^((opponent − player)/400)))`, floored at 100. Win, draw and loss scores are 1, 0.5 and 0. A restored finished match cannot award points again. No public ranking or user account is involved.
+
+## Post-game review and optional Groq
+
+Open Review after a game with at least one move. A local engine replays the game and ranks legal alternatives with a bounded iterative alpha-beta search. The displayed depth is the last completed depth, up to five plies. The engine compares the actual move and the strongest alternative at equal depth. The graph shows the signed evaluation from White’s perspective. Tap the graph, a category or a move to compare two read-only board positions. This does not alter the match.
+
+Local grades are estimates. Strong means at most 20 centipawns lost, Good 21–99, and Bad 100 or more. Brilliant requires a piece offered to a less valuable legal attacker, a near-best outcome and at least three plies of search. These heuristics can miss longer tactics. Fog is lifted for review. The analysis evaluates real moves and does not price the psychological effect of ghosts.
+
+To add natural-language coaching, open Settings, save a personal Groq API key, then choose Explain with Groq AI in the review. The iOS Keychain entry is device-only and deletable. Never add a key to source control, the build or a chat. After confirmation the app sends the game variant, board states, rules, result, transcript and computed comparisons directly to the Groq chat completions endpoint. It excludes names and matchmaking tokens. Groq receives network metadata and your account’s usage limits and fees apply.
+
+The model (llama-3.3-70b-versatile) receives up to ten positions per request with the game transcript. Exceptionally long transcripts use up to 40 surrounding half-moves on either side. Groq explains plans and consequences and can adjust close calls within the score bands allowed by the engine. The client checks every ply ID and grade. Invalid or incomplete results keep the local review intact. The text itself can contain errors. A valid developer key is required for live provider verification. No key is needed for the included fixture tests.
 
 ## Themes
 
@@ -105,7 +117,7 @@ xcodebuild -project Chess1048.xcodeproj -scheme Chess1048 -configuration Release
 
 The suite enumerates all starts and 1,920 isolated Chess960 castling cases, checks classical depth-three perft (8,902), and exercises special moves, variant interactions, AI, local saves and undo. [Server/check.py](Server/check.py) tests two clients against a running local arbiter.
 
-[GitHub Actions](.github/workflows/build-ipa.yml) tests the Swift package and server, generates the project on macos-latest, builds for physical iOS, verifies the payload and uploads **Chess1048-unsigned**. Open Actions → Dachess iOS → successful run → Artifacts. Extract the downloaded ZIP once to get **Chess1048.ipa**. A pushed v-prefixed tag also creates a GitHub release. The separate Dachess-Previews artifact contains Arabic and English home and match screenshots generated by an iPhone simulator using fixture data only in Debug builds.
+[GitHub Actions](.github/workflows/build-ipa.yml) tests the Swift package and server, generates the project on macos-latest, builds for physical iOS, verifies the payload and uploads **Chess1048-unsigned**. Open Actions → DaChess iOS → successful run → Artifacts. Extract the downloaded ZIP once to get **Chess1048.ipa**. A pushed v-prefixed tag also creates a GitHub release. The separate DaChess-Previews artifact contains Arabic and English home, match and review screenshots generated by an iPhone simulator using fixture data only in Debug builds.
 
 **Signing is required for installation on standard iOS.** The unsigned IPA is a packaging artifact. Develop on a phone with Xcode automatic signing, or use an appropriate signed distribution archive and provisioning profile. A simulator runs the simulator build from Xcode. Before distribution, test on physical iPhones and iPads, review privacy disclosures for your match host, and verify the two-device connection and accessibility.
 
@@ -121,15 +133,15 @@ The suite enumerates all starts and 1,920 isolated Chess960 castling cases, chec
 
 ## Create and push a new GitHub repository
 
-Run from the extracted Dachess directory. Install the GitHub CLI and authenticate if needed. These commands create a private repository. Use --public instead if you want it public. For an existing remote, skip gh repo create and use git remote add origin with its URL.
+Run from the extracted DaChess directory. Install the GitHub CLI and authenticate if needed. These commands create a private repository. Use --public instead if you want it public. For an existing remote, skip gh repo create and use git remote add origin with its URL.
 
 ```sh
 gh auth login
 git init
 git add .
-git commit -m "Build Dachess for iOS with Chess1048 and guest matchmaking"
+git commit -m "Build DaChess for iOS with Chess1048 and guest matchmaking"
 git branch -M main
-gh repo create Dachess --private --source=. --remote=origin
+gh repo create DaChess --private --source=. --remote=origin
 git push -u origin main
 ```
 

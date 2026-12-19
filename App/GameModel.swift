@@ -116,7 +116,12 @@ final class GameModel {
         bot = Bot.roster.last!
         strength = bot.elo
         tempo = Tempo(seconds: 300)
-        if scene.hasPrefix("review") || scene.hasPrefix("mate") {
+        if scene.hasPrefix("intelligence") {
+            choose(.intelligence)
+            match = Match(position: Position(id: 518, kind: .intelligence), practice: false, bot: true)
+            refresh()
+            select(11)
+        } else if scene.hasPrefix("review") || scene.hasPrefix("mate") {
             var demo = Match(position: Position(id: 518, kind: .standard), practice: false, bot: true)
             for (a,b) in [(12,28),(52,36),(5,26),(57,42),(3,39),(62,45),(39,53)] {
                 let move = Move(from: a, to: b)
@@ -330,7 +335,7 @@ final class GameModel {
     func tap(_ square: Int) {
         checkTime()
         guard interactive, let p = match?.position else { return }
-        let actions = targets.filter { $0.target == square }
+        let actions = targets.filter { $0.accepts(square) }
         if let from = selected, let piece = p.board[from] {
             if ghostMode, !actions.isEmpty {
                 if match?.place(Ghost(side: viewer, kind: piece.kind, square: square)) == true {

@@ -91,9 +91,9 @@ jobs:
           set -euo pipefail
           id=app.dachess.chess1048
           mkdir Previews
-          for scene in home-ar board-ar mate-ar review-ar home-en board-en review-en; do
+          for scene in home-ar board-ar intelligence-ar mate-ar review-ar home-en board-en review-en; do
             SIMCTL_CHILD_DACHESS_PREVIEW="$scene" xcrun simctl launch --terminate-running-process "$device" "$id"
-            sleep 6
+            sleep 7
             xcrun simctl io "$device" screenshot "Previews/$scene.png"
           done
       - uses: actions/upload-artifact@v4
