@@ -50,14 +50,14 @@ struct Lobby: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 17) {
+            VStack(spacing: 15) {
                 profile
                 hero
                 modes
                 if game.mode == .bot {
                     rivals
                 }
-                if game.mode != .online { formats }
+                variants
                 settings
             }
             .animation(.snappy(duration: 0.28), value: game.mode)
@@ -79,7 +79,7 @@ struct Lobby: View {
                         case .bot: roster
                         case .network: online
                         case .time: TempoPicker(game: game, custom: $custom)
-                        case .rules: rules
+                        case .rules: formats; rules
                         case .position: position
                         }
                     }.padding(18)
@@ -147,14 +147,16 @@ struct Lobby: View {
                 .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .center))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             VStack(alignment: .leading, spacing: 7) {
-                Text("D A C H E S S").font(.system(size: 10, weight: .heavy)).foregroundStyle(Color(hex: "C2AEFF"))
-                Text("Chess1048").font(.system(size: 31, weight: .black, design: .rounded))
+                Text("D A   C H E S S").font(.system(size: 10, weight: .heavy)).foregroundStyle(Color(hex: "C2AEFF"))
+                Text(game.variant.title(l)).font(.system(size: 28, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: 180, alignment: .leading)
                 if let saved = game.local.game {
                     Button { game.resume() } label: {
-                        Label(l("Resume", "متابعة") + "  \u{2066}#\(saved.match.position.id)\u{2069}", systemImage: "play.fill")
+                        Label(l("Resume", "متابعة") + " · " + saved.match.position.kind.title(l), systemImage: "play.fill")
                     }.font(.footnote.bold()).padding(10).frosted(16)
                 } else {
                     Button {
+                        game.choose(.catalog)
                         game.startMode = .daily
                         if game.mode == .online { game.mode = .bot }
                         page = .position
@@ -165,7 +167,7 @@ struct Lobby: View {
                 }
             }.padding(.horizontal, 19)
         }
-        .frame(height: 147)
+        .frame(height: 124)
         .clipShape(RoundedRectangle(cornerRadius: 25))
         .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.16)))
         .buttonStyle(.plain)
@@ -195,35 +197,52 @@ struct Lobby: View {
     }
 
     private var rivals: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack {
                 Text(l("Opponent", "المنافس")).font(.headline)
                 Spacer()
                 Button { page = .bot } label: {
-                    HStack(spacing: 5) {
-                        Text(l(game.bot.name, game.bot.arabic) + " · \(game.strength) Elo")
-                        Image(systemName: "slider.horizontal.3")
-                    }.font(.subheadline.bold())
+                    Label(l("Difficulty", "الصعوبة"), systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.medium))
                 }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 11) {
-                    ForEach(Bot.roster) { bot in
-                        Button {
-                            if game.bot == bot { page = .bot }
-                            else { game.bot = bot; game.strength = bot.elo }
-                        } label: {
-                            VStack(spacing: 5) {
-                                Portrait(index: bot.portrait, size: 57).padding(3)
-                                    .overlay(Circle().stroke(accent.opacity(game.bot == bot ? 1 : 0), lineWidth: 2))
-                                    .scaleEffect(game.bot == bot ? 1 : 0.94)
-                                Text(l(bot.name, bot.arabic)).font(.caption.bold())
-                                    .foregroundStyle(game.bot == bot ? accent : .white)
-                                Text(String(bot.elo)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        }.buttonStyle(.plain)
+            HStack(spacing: 6) {
+                ForEach(Bot.roster) { bot in
+                    let chosen = game.bot == bot
+                    Button {
+                        game.bot = bot
+                    } label: {
+                        VStack(spacing: 6) {
+                            Portrait(index: bot.portrait, size: 54, master: true).padding(3)
+                                .overlay(Circle().stroke(chosen ? accent : .clear, lineWidth: 2))
+                            Text(l(bot.name, bot.arabic).components(separatedBy: " ").first ?? bot.name)
+                                .font(.subheadline.weight(.medium)).lineLimit(1)
+                                .minimumScaleFactor(0.7).foregroundStyle(chosen ? accent : .white)
+                        }.frame(maxWidth: .infinity)
+                    }.buttonStyle(.plain).accessibilityLabel(l(bot.name, bot.arabic))
+                }
+            }
+        }
+    }
+
+    private var variants: some View {
+        HStack(spacing: 8) {
+            ForEach(GameKind.allCases, id: \.self) { kind in
+                let active = game.variant == kind
+                Button {
+                    game.choose(kind)
+                } label: {
+                    VStack(spacing: 7) {
+                        Image(systemName: kind == .standard ? "crown" : kind == .intelligence ? "brain.head.profile" : "shuffle")
+                            .font(.system(size: 20, weight: .medium))
+                        Text(kind.title(l)).font(.subheadline.weight(.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.68)
                     }
-                }.padding(2).animation(.spring(duration: 0.25), value: game.bot)
+                    .frame(maxWidth: .infinity, minHeight: 70)
+                    .foregroundStyle(active ? accent : .white.opacity(0.84))
+                    .background(active ? accent.opacity(0.12) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 17))
+                    .overlay(RoundedRectangle(cornerRadius: 17).stroke(active ? accent.opacity(0.8) : .white.opacity(0.08)))
+                }.buttonStyle(.plain)
             }
         }
     }
@@ -233,13 +252,13 @@ struct Lobby: View {
             HStack {
                 Text(l("Game mode", "نمط اللعب")).font(.headline)
                 Spacer()
-                Button(l("Customize", "تخصيص")) { page = .rules }.font(.subheadline.bold())
+
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(Format.list) { format in
                         let active = game.rules == format.rules
-                        Button { game.rules = format.rules } label: {
+                        Button { game.rules = format.rules; if game.variant == .intelligence { game.rules.fusion = true } } label: {
                             Label(l(format.en, format.ar), systemImage: format.icon)
                                 .font(.subheadline.bold()).padding(.horizontal, 14).frame(height: 42)
                                 .foregroundStyle(active ? Color.black : .white)
@@ -253,14 +272,23 @@ struct Lobby: View {
 
     private var settings: some View {
         VStack(spacing: 12) {
-            row(.time, "timer", game.tempo.label)
-            Divider()
+            if game.variant == .intelligence {
+                Text(l("16 pawns, two chancellors and a queen. Fuse two pawns into a knight or bishop.",
+                       "١٦ بيدقًا ووزيران وملكة. ادمج بيدقين لصنع فيل أو حصان."))
+                    .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                Divider()
+            }
             if game.mode == .online {
                 row(.network, "network", OnlineClient.endpoint(game.server)?.host ?? l("Configure", "إعداد"))
                 Text(l("Your name and moves are shared with the server and opponent.",
                        "اسم العرض والنقلات تُشارَك مع الخادم والمنافس.")).font(.caption).foregroundStyle(.secondary)
             } else {
-                row(.position, "square.grid.3x3", opening)
+                if game.variant == .catalog {
+                    row(.position, "square.grid.3x3", opening)
+                    Divider()
+                }
+                let selected = Format.list.first { $0.rules == game.rules }
+                row(.rules, "slider.horizontal.3", selected.map { l($0.en, $0.ar) } ?? l("Custom", "مخصص"))
                 if game.mode == .local {
                     Divider()
                     Toggle(l("Practice · allow undo", "تدريب • السماح بالتراجع"), isOn: $game.practice)
@@ -271,6 +299,7 @@ struct Lobby: View {
 
     private var opening: String {
         switch game.startMode {
+        case .standard, .intelligence: return game.variant.title(l)
         case .random: return l("Random", "عشوائي")
         case .daily: return l("Daily", "يومي") + " #\(Start.daily())"
         case .number: return "#" + game.number
@@ -319,12 +348,11 @@ struct Lobby: View {
                     ForEach(Bot.roster) { bot in
                         Button {
                             game.bot = bot
-                            game.strength = bot.elo
                         } label: {
                             VStack(spacing: 5) {
-                                Portrait(index: bot.portrait, size: 66)
+                                Portrait(index: bot.portrait, size: 66, master: true)
                                 Text(l(bot.name, bot.arabic)).font(.caption.bold()).lineLimit(1)
-                                Text(String(bot.elo)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(bot.style(l)).font(.caption).foregroundStyle(.secondary)
                             }
                             .frame(minWidth: 78).padding(8)
                             .background(.white.opacity(game.bot == bot ? 0.15 : 0.04), in: RoundedRectangle(cornerRadius: 18))
@@ -345,8 +373,8 @@ struct Lobby: View {
             }
             Slider(value: Binding(get: { Double(min(2600, max(200, game.strength))) }, set: { game.strength = Int($0) }),
                    in: 200...2600, step: 1)
-            Text(l("200–2600 · Estimated strength. Completed bot games update your local Elo.",
-                   "٢٠٠–٢٦٠٠ • قوة تقريبية. يتحدث تقييمك المحلي بعد إنهاء مباراة ضد بوت."))
+            Text(l("Simulated playing styles. Difficulty 200–2600 is independent of each player’s real rating.",
+                   "أساليب لعب محاكاة. اختر صعوبة من ٢٠٠ إلى ٢٦٠٠ بمعزل عن التقييم الحقيقي لكل لاعب."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -354,8 +382,8 @@ struct Lobby: View {
     private var online: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(l("Quick match · Unrated", "مباراة سريعة • بلا تقييم")).font(.headline)
-            Text(l("Random Chess1048, no extras. A trusted server and another guest are required. Your display name and moves are shared with both.",
-                   "وضعية عشوائية بلا إضافات. يلزم خادم موثوق ولاعب آخر. سيشاهد كلاهما اسم العرض ونقلاتك."))
+            Text(l("Choose the same variant and clock as your opponent. A trusted server and another guest are required. Your display name and moves are shared with both.",
+                   "اختر نفس النمط والوقت لدى خصمك. يلزم خادم موثوق ولاعب آخر. سيشاهد كلاهما اسم العرض ونقلاتك."))
                 .font(.subheadline)
             TextField("https://…/match", text: $game.server)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -415,10 +443,10 @@ struct Lobby: View {
             HStack {
                 Text(l("Rules", "القواعد")).font(.headline)
                 Spacer()
-                Button(l("Reset", "مسح")) { game.rules = Rules() }
+                Button(l("Reset", "مسح")) { game.rules = Rules(fusion: game.variant == .intelligence) }
                 Button(l("Full Chaos", "فوضى شاملة")) { game.rules = .chaos }.buttonStyle(.bordered)
             }
-            Toggle(l("Piece fusion", "دمج القطع"), isOn: $game.rules.fusion)
+            Toggle(l("Piece fusion", "دمج القطع"), isOn: $game.rules.fusion).disabled(game.variant == .intelligence)
             Toggle(l("Entropy", "انهيار المربعات"), isOn: $game.rules.entropy)
             Toggle(l("Rebel pieces", "تمرّد القطع"), isOn: $game.rules.rebels)
             Toggle(l("Fog of war", "ضباب الحرب"), isOn: $game.rules.fog)

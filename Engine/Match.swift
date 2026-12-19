@@ -10,6 +10,16 @@ struct Match: Codable {
     let bot: Bool
     private(set) var clock: DuelClock?
     private var undoClock: DuelClock?
+    private(set) var resigned: Side?
+
+    @discardableResult
+    mutating func resign(_ side: Side, at now: Date = Date()) -> Bool {
+        guard result(position.legal(), at: now) == .playing else { return false }
+        resigned = side
+        pauseClock(at: now)
+        undoPoint = nil
+        return true
+    }
 
     mutating func pauseClock(at now: Date = Date()) { clock?.freeze(at: now) }
     mutating func resumeClock(at now: Date = Date()) {
@@ -28,6 +38,7 @@ struct Match: Codable {
     var canUndo: Bool { practice && !bot && undoPoint != nil }
 
     func result(_ moves: [Move], at now: Date = Date()) -> ResultState {
+        if let side = resigned { return .resigned(side.other) }
         if let lost = clock?.expired(at: now) { return .timeout(lost.other) }
         if moves.isEmpty {
             return position.inCheck(position.turn) ? .mate(position.turn.other) : .stalemate
@@ -47,7 +58,10 @@ struct Match: Codable {
             undoClock = clock
         }
         clock?.complete(position.turn, at: now)
-        let entry = position.advance(move)
+        let illusions = position.ghosts
+        var entry = position.advance(move)
+        entry.move = move
+        entry.illusions = illusions.isEmpty ? nil : illusions
         records.append(entry)
         let replies = position.legal()
         keys.append(position.key(legal: replies))

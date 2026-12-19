@@ -14,10 +14,10 @@ struct Language {
         case .bishop: return self("Bishop", "فيل")
         case .rook: return self("Rook", "رخ")
         case .king: return self("King", "ملك")
-        case .queen: return self("Queen", "وزير")
+        case .queen: return self("Queen", "ملكة")
         case .vanguard: return self("Vanguard", "الطليعة")
         case .archbishop: return self("Archbishop", "رئيس الأساقفة")
-        case .chancellor: return self("Chancellor", "المستشار")
+        case .chancellor: return self("Chancellor", "الوزير")
         case .empress: return self("Empress", "الإمبراطورة")
         }
     }
@@ -29,7 +29,7 @@ struct Language {
         case .archbishop: return self("Bishop + knight", "فيل وحصان")
         case .chancellor: return self("Rook + knight", "رخ وحصان")
         case .queen: return self("Rook + bishop", "رخ وفيل")
-        case .empress: return self("Queen + one knight leap per 3 turns", "وزير وقفزة حصان كل ٣ أدوار")
+        case .empress: return self("Queen + one knight leap per 3 turns", "ملكة وقفزة حصان كل ٣ أدوار")
         default: return piece(k)
         }
     }
@@ -37,6 +37,7 @@ struct Language {
     func result(_ state: ResultState) -> String {
         switch state {
         case .playing: return ""
+        case .resigned(let winner): return side(winner) + self(" wins by resignation", " يفوز بالانسحاب")
         case .timeout(let winner): return side(winner) + self(" wins on time", " يفوز بالوقت")
         case .mate(let winner): return side(winner) + self(" wins · Checkmate", " يفوز • كش مات")
         case .stalemate: return self("Draw · Stalemate", "تعادل • خنق")

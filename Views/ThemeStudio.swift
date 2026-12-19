@@ -107,7 +107,7 @@ struct ThemeStudio: View {
             } catch { failed = true }
         }
         .fileExporter(isPresented: $exporting, document: ThemeFile(draft),
-                      contentType: .json, defaultFilename: "Dachess-Theme") { result in
+                      contentType: .json, defaultFilename: "DaChess-Theme") { result in
             if case .failure = result { failed = true }
         }
         .alert(l("Cannot read or write this theme.", "تعذّرت قراءة أو كتابة المظهر."), isPresented: $failed) {
@@ -117,7 +117,7 @@ struct ThemeStudio: View {
 
     private func pieceTint(_ side: Side) -> Binding<String> {
         Binding(get: {
-            let pair = (draft.pieces ?? .porcelain).colors
+            let pair = (draft.pieces ?? .classic).colors
             return side == .white ? draft.ivory ?? pair.0 : draft.obsidian ?? pair.1
         }, set: { value in
             if side == .white { draft.ivory = value } else { draft.obsidian = value }
@@ -136,7 +136,7 @@ struct ThemeStudio: View {
             }
             Text(finish.title(l)).font(.caption)
         }.frame(maxWidth: .infinity).padding(.vertical, 8)
-            .background(.white.opacity((draft.pieces ?? .porcelain) == finish ? 0.22 : 0.05),
+            .background(.white.opacity((draft.pieces ?? .classic) == finish ? 0.22 : 0.05),
                         in: RoundedRectangle(cornerRadius: 14))
     }
 

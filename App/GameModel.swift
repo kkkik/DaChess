@@ -5,7 +5,7 @@ import Observation
 #endif
 
 enum Mode: Int, CaseIterable { case bot, local, online }
-enum StartMode: Int, CaseIterable { case random, daily, number }
+enum StartMode: Int, CaseIterable { case standard, intelligence, random, daily, number }
 
 struct SavedGame: Codable {
     var match: Match
@@ -42,12 +42,31 @@ final class GameModel {
         didSet { UserDefaults.standard.set(avatar, forKey: "avatar") }
     }
     var mode = Mode.bot
-    var startMode = StartMode.random
+    var startMode = StartMode.standard
+    var variant: GameKind {
+        switch startMode {
+        case .standard: return .standard
+        case .intelligence: return .intelligence
+        default: return .catalog
+        }
+    }
+    func choose(_ kind: GameKind) {
+        switch kind {
+        case .standard: startMode = .standard; rules = Rules()
+        case .catalog: startMode = .random; rules = Rules()
+        case .intelligence: startMode = .intelligence; rules = Rules(fusion: true)
+        }
+    }
+
+    var wantsResignation = false
+    var sound = UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(sound, forKey: "sounds") }
+    }
     var number = "518"
     var rules = Rules()
     var practice = true
     var bot = Bot.roster[1]
-    var strength = 500
+    var strength = 1200
     var name = UserDefaults.standard.string(forKey: "alias") ?? ""
     var server = UserDefaults.standard.string(forKey: "server")
         ?? (Bundle.main.object(forInfoDictionaryKey: "DachessServer") as? String ?? "")
@@ -97,7 +116,15 @@ final class GameModel {
         bot = Bot.roster.last!
         strength = bot.elo
         tempo = Tempo(seconds: 300)
-        if scene.hasPrefix("board") {
+        if scene.hasPrefix("review") || scene.hasPrefix("mate") {
+            var demo = Match(position: Position(id: 518, kind: .standard), practice: false, bot: true)
+            for (a,b) in [(12,28),(52,36),(5,26),(57,42),(3,39),(62,45),(39,53)] {
+                let move = Move(from: a, to: b)
+                if demo.play(move) { last = move }
+            }
+            match = demo
+            refresh()
+        } else if scene.hasPrefix("board") {
             var demo = Match(position: Position(id: 518), practice: false, bot: true, tempo: tempo)
             for (a,b) in [(12,28), (52,36), (6,21), (57,42), (5,33), (48,40), (33,42), (51,42)] {
                 let move = Move(from: a, to: b)
@@ -147,11 +174,12 @@ final class GameModel {
         }
         let start: Int
         switch startMode {
+        case .standard, .intelligence: start = 518
         case .random: start = Int.random(in: Start.range)
         case .daily: start = Start.daily()
         case .number: start = id!
         }
-        match = Match(position: Position(id: start, rules: rules),
+        match = Match(position: Position(id: start, rules: rules, kind: variant),
                       practice: mode == .local && practice, bot: mode == .bot, tempo: tempo)
         refresh()
         save()
@@ -162,7 +190,8 @@ final class GameModel {
         resetUI()
         match = saved.match
         mode = saved.match.bot ? .bot : .local
-        bot = saved.bot
+        setOpening(saved.match.position)
+        bot = Bot.roster.first { $0.name == saved.bot.name } ?? Bot.roster[0]
         strength = saved.strength
         delta = saved.delta
         rules = saved.match.position.rules
@@ -180,7 +209,7 @@ final class GameModel {
             let before = local.rating.elo
             var score = 0.5
             switch result {
-            case .mate(let winner), .timeout(let winner): score = winner == .white ? 1 : 0
+            case .mate(let winner), .timeout(let winner), .resigned(let winner): score = winner == .white ? 1 : 0
             default: break
             }
             local.rating.update(against: strength, score: score)
@@ -210,11 +239,32 @@ final class GameModel {
         feedback()
     }
 
+    private func setOpening(_ p: Position) {
+        startMode = p.kind == .catalog ? .number : (p.kind == .standard ? .standard : .intelligence)
+        number = String(p.id)
+    }
+
+    func resign() {
+        checkTime()
+        guard let position = match?.position, result == .playing, !disconnected, !wantsResignation else { return }
+        if mode == .online {
+            pending = nil
+            wantsResignation = true
+            busy = true
+            return
+        }
+        worker?.cancel()
+        guard match?.resign(mode == .bot ? mySide : position.turn) == true else { checkTime(); return }
+        resetUI()
+        refresh()
+        save()
+        feedback()
+    }
+
     func rematch() {
-        guard let id = match?.position.id, mode != .online else { return }
+        guard let p = match?.position, mode != .online else { return }
         home()
-        startMode = .number
-        number = String(id)
+        setOpening(p)
         begin()
     }
 
@@ -229,6 +279,7 @@ final class GameModel {
     }
 
     private func resetUI() {
+        wantsResignation = false
         rotated = false
         remoteClock = nil
         pass = false
@@ -330,6 +381,12 @@ final class GameModel {
         if pass { match?.pauseClock() }
         save()
         feedback()
+        #if canImport(UIKit)
+        if sound, let current = match?.position {
+            Sounds.shared.play(.forMove(move, capture: prior.captured(by: move) != nil,
+                                       check: current.inCheck(current.turn), result: result))
+        }
+        #endif
         return true
     }
 
@@ -370,7 +427,8 @@ final class GameModel {
             var failures = 0
             while !Task.isCancelled {
                 let request = WireRequest(name: token == nil ? name : nil, token: token,
-                                          ply: match?.position.ply ?? 0, move: pending, tempo: tempo)
+                                          ply: match?.position.ply ?? 0, move: pending, tempo: tempo,
+                                          variant: variant, resign: wantsResignation)
                 do {
                     let reply = try await client.send(request)
                     if Task.isCancelled { return }
@@ -388,9 +446,12 @@ final class GameModel {
                     if let start = reply.start, match == nil {
                         guard Start.range.contains(start), let side = reply.side, let other = reply.opponent
                         else { throw URLError(.badServerResponse) }
+                        guard (reply.variant ?? .catalog) == variant, variant == .catalog || start == 518 else {
+                            throw URLError(.unsupportedURL)
+                        }
                         mySide = side
                         opponent = other
-                        match = Match(position: Position(id: start), practice: false, bot: false)
+                        match = Match(position: Position(id: start, kind: variant), practice: false, bot: false)
                         waiting = false
                         refresh()
                     }
@@ -409,8 +470,21 @@ final class GameModel {
                         } else if result == .playing { snapshot.start(position.turn) }
                         remoteClock = snapshot
                     }
-                    if request.move != nil { pending = nil; busy = false }
-                    if result != .playing { return }
+                    if let loser = reply.resigned, result == .playing {
+                        _ = match?.resign(loser)
+                        refresh()
+                        remoteClock?.freeze()
+                    } else if request.resign == true && result == .playing {
+                        throw URLError(.badServerResponse)
+                    }
+                    if request.move != nil { pending = nil; busy = wantsResignation }
+                    if result != .playing {
+                        wantsResignation = false
+                        busy = false
+                        promotions = []
+                        selected = nil
+                        return
+                    }
                     failures = 0
                 } catch {
                     if Task.isCancelled { return }
@@ -424,7 +498,7 @@ final class GameModel {
                 }
                 let steps = match == nil || tempo.seconds == 0 ? 19 : 5
                 for _ in 0..<steps {
-                    if Task.isCancelled || (pending != nil && failures == 0) { break }
+                    if Task.isCancelled || ((pending != nil || wantsResignation) && failures == 0) { break }
                     try? await Task.sleep(for: .milliseconds(50))
                 }
             }

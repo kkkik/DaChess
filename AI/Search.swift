@@ -50,7 +50,7 @@ struct Search {
                 if stopped { break }
                 var child = model
                 child.advance(move)
-                let style = model.board[move.from]?.kind == bot.focus ? 15 : 0
+                let style = preference(move, in: model, after: child)
                 let bias = Int.random(in: -noise...noise) + style
                 let score = bias - negamax(child, level - 1, -1_000_000, bias - alpha)
                 if stopped { break }
@@ -62,6 +62,16 @@ struct Search {
             best = roots[0]
         }
         return Decision(ghost: ghost?.square == best.to ? nil : ghost, move: best)
+    }
+
+    private func preference(_ move: Move, in p: Position, after next: Position) -> Int {
+        let focus = p.board[move.from]?.kind == bot.focus ? 10 : 0
+        switch bot.icon {
+        case "BF": return focus + next.control(move.to).count * 2
+        case "MC": return focus + center(move.to) * 2 + (next.attacked(move.to, by: p.turn) ? 8 : 0)
+        case "GK": return focus + (next.inCheck(next.turn) ? 34 : 0) + (p.captured(by: move) == nil ? 0 : 14)
+        default: return focus + (move.castleRook != nil ? 40 : 0) + (next.attacked(move.to, by: p.turn) ? 20 : 0)
+        }
     }
 
     private func negamax(_ p: Position, _ depth: Int, _ lower: Int, _ upper: Int) -> Int {
@@ -118,5 +128,41 @@ struct Search {
             balance += piece.side == p.turn ? value : -value
         }
         return balance - (p.inCheck(p.turn) ? 45 : 0)
+    }
+}
+
+extension Search {
+    // No style bias or random error in review. Keep the last completed depth so a
+    // short deadline never compares two candidates evaluated at different depths.
+    func compare(_ p: Position, played: Move, legal: [Move]) -> Comparison? {
+        var alternatives = ordered(legal.filter { $0 != played }, p)
+        var finished: Comparison?
+        for depth in 1...5 {
+            var best = played
+            var bestScore = -1_000_000
+            var actual = 0
+            for move in [played] + alternatives {
+                if Task.isCancelled || (depth > 1 && stopped) { return finished }
+                var child = p
+                child.advance(move)
+                let value: Int
+                if depth == 1 {
+                    if child.legal().isEmpty {
+                        value = child.inCheck(child.turn) ? 500_000 : 0
+                    } else {
+                        value = child.insufficient || child.quiet >= 100 ? 0 : -evaluate(child)
+                    }
+                } else {
+                    value = -negamax(child, depth - 1, -1_000_000, -bestScore)
+                    if stopped { return finished }
+                }
+                if move == played { actual = value }
+                if value > bestScore { best = move; bestScore = value }
+            }
+            finished = Comparison(best: best, score: bestScore, playedScore: actual, depth: depth)
+            if let i = alternatives.firstIndex(of: best) { alternatives.swapAt(0, i) }
+            if actual >= 500_000 { break }
+        }
+        return finished
     }
 }

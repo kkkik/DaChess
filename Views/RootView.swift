@@ -38,7 +38,7 @@ struct MainButton: ButtonStyle {
 }
 
 enum Sheet: String, Identifiable {
-    case themes, guide, history
+    case themes, guide, history, review, preferences
     var id: String { rawValue }
 }
 
@@ -91,6 +91,14 @@ struct RootView: View {
                 Image(systemName: "lock.fill").font(.largeTitle)
             }
         }
+        .task {
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["DACHESS_PREVIEW"]?.hasPrefix("review") == true {
+                try? await Task.sleep(for: .seconds(2))
+                sheet = .review
+            }
+            #endif
+        }
         .task(id: game.clock?.active) {
             guard game.mode != .online, game.clock != nil else { return }
             while !Task.isCancelled && game.result == .playing {
@@ -105,6 +113,11 @@ struct RootView: View {
             NavigationStack {
                 Group {
                     switch item {
+                    case .preferences: Preferences(game: game)
+                    case .review:
+                        if let match = game.match, game.result != .playing {
+                            ReviewScreen(game: game, match: match)
+                        }
                     case .themes: ThemeStudio(game: game)
                     case .guide: Guide(l: l)
                     case .history: History(game: game)
@@ -118,12 +131,15 @@ struct RootView: View {
             }
             .presentationBackground(.thickMaterial)
         }
-        .alert(l("Dachess", "Dachess"), isPresented: Binding(
+        .alert(l("DaChess", "DaChess"), isPresented: Binding(
             get: { game.problem != nil }, set: { if !$0 { game.problem = nil } }
         )) { Button(l("OK", "حسنًا")) { game.problem = nil } }
         message: { Text(game.problem ?? "") }
         .confirmationDialog(l("Leave this match?", "مغادرة المباراة؟"), isPresented: $confirm) {
-            Button(l("Leave match", "مغادرة المباراة"), role: .destructive) { game.home() }
+            if game.mode != .online {
+                Button(l("Save and leave", "حفظ ومغادرة")) { game.home() }
+            }
+            Button(l("Resign", "انسحاب"), role: .destructive) { game.resign() }
         }
     }
 
@@ -140,18 +156,21 @@ struct RootView: View {
     private var header: some View {
         HStack(spacing: 10) {
             if game.match != nil && !game.waiting {
-                Button { confirm = true } label: {
+                Button { if game.result != .playing || game.disconnected { game.home() } else { confirm = true } } label: {
                     Image(systemName: "chevron.backward").frame(width: 42, height: 42).frosted(21)
                 }.accessibilityLabel(l("Leave", "مغادرة"))
                 Spacer()
             }
-            Text("Dachess").font(.system(size: 25, weight: .black, design: .rounded))
+            Text("DaChess").font(.system(size: 26, weight: .bold, design: .serif))
                 .tracking(-0.8)
             Spacer()
             HStack(spacing: 0) {
                 Button { game.setLanguage() } label: {
                     Text(game.arabic ? "EN" : "ع").font(.headline.bold()).frame(width: 44, height: 42)
                 }
+                Button { sheet = .preferences } label: {
+                    Image(systemName: "gearshape").frame(width: 40, height: 42)
+                }.accessibilityLabel(l("Settings", "الإعدادات"))
                 if game.match == nil || game.pass {
                     Button { sheet = .themes } label: {
                         Image(systemName: "paintpalette.fill").frame(width: 44, height: 42)
@@ -181,7 +200,7 @@ private struct OpeningScene: View {
                                          startRadius: 75, endRadius: 159))
                     .scaleEffect(ready || reduce ? 1 : 0.78)
                     .offset(y: ready || reduce ? 0 : 28)
-                Text("Dachess").font(.system(size: 46, weight: .black, design: .rounded))
+                Text("DaChess").font(.system(size: 48, weight: .bold, design: .serif))
                     .tracking(-1.7)
                 Text("C H E S S   1 0 4 8").font(.caption.bold()).foregroundStyle(Color(hex: "B39CFF"))
             }

@@ -1,4 +1,4 @@
-name: Dachess iOS
+name: DaChess iOS
 on:
   push:
     branches: ["**"]
@@ -86,19 +86,19 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/Sim/Build/Products/Debug-iphonesimulator/Chess1048.app"
       - name: Capture bilingual screens
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           id=app.dachess.chess1048
           mkdir Previews
-          for scene in home-ar board-ar home-en board-en; do
+          for scene in home-ar board-ar mate-ar review-ar home-en board-en review-en; do
             SIMCTL_CHILD_DACHESS_PREVIEW="$scene" xcrun simctl launch --terminate-running-process "$device" "$id"
             sleep 6
             xcrun simctl io "$device" screenshot "Previews/$scene.png"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: Dachess-Previews
+          name: DaChess-Previews
           path: Previews/*.png
           if-no-files-found: error
   release:
@@ -117,5 +117,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" Chess1048.ipa \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Dachess $GITHUB_REF_NAME" \
+            --title "DaChess $GITHUB_REF_NAME" \
             --notes "Unsigned iOS build. Sign with an appropriate provisioning profile before installing."

@@ -96,10 +96,12 @@ struct Record: Equatable, Codable {
     var captured: Kind?
     var consumed: Kind?
     var collapsed: Kind?
+    var move: Move?
+    var illusions: [Ghost]?
 }
 
 enum ResultState: Equatable {
-    case playing, timeout(Side), mate(Side), stalemate, repetition, fiftyMoves, insufficient
+    case playing, resigned(Side), timeout(Side), mate(Side), stalemate, repetition, fiftyMoves, insufficient
 }
 
 func offset(_ square: Int, _ dx: Int, _ dy: Int) -> Int? {

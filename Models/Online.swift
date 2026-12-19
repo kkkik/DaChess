@@ -10,6 +10,8 @@ struct WireRequest: Codable {
     var move: Move?
     var leave: Bool?
     var tempo: Tempo?
+    var variant: GameKind?
+    var resign: Bool?
 }
 
 struct WireReply: Codable {
@@ -21,6 +23,8 @@ struct WireReply: Codable {
     var ended = false
     var error: String?
     var clock: DuelClock?
+    var variant: GameKind?
+    var resigned: Side?
 }
 
 struct OnlineClient {

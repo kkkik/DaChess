@@ -40,3 +40,18 @@ assert send(token=one)["clock"]["white"] == 0
 for token in (one, other["token"], two["token"]):
     send(token=token, leave=True)
 print("Clock pairing and server timeout passed.")
+
+standard = send(name="First", variant="standard")
+smart = send(name="Second", variant="intelligence")
+assert "opponent" not in smart
+third = send(name="Third", variant="standard")
+assert third["opponent"] == "First" and third["start"] == 518
+resigned = send(token=third["token"], resign=True)
+assert resigned["resigned"] == third["side"]
+assert send(token=standard["token"])["resigned"] == third["side"]
+assert send(token=third["token"], resign=True)["resigned"] == third["side"]
+fourth = send(name="Fourth", variant="intelligence")
+assert fourth["opponent"] == "Second" and fourth["variant"] == "intelligence"
+for guest in (standard, smart, third, fourth):
+    send(token=guest["token"], leave=True)
+print("Separate queues and confirmed resignation passed.")

@@ -4,6 +4,7 @@ import SwiftUI
 struct GameView: View {
     @Bindable var game: GameModel
     @Binding var sheet: Sheet?
+    @State private var confirmResign = false
     var l: Language { game.lang }
     var accent: Color { Color(hex: game.theme.accent) }
 
@@ -38,12 +39,15 @@ struct GameView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .confirmationDialog(l("Promote to", "ترقية إلى"), isPresented: Binding(
+            .confirmationDialog(l("Resign this game?", "هل تريد الانسحاب من المباراة؟"), isPresented: $confirmResign, titleVisibility: .visible) {
+                Button(l("Resign", "انسحاب"), role: .destructive) { game.resign() }
+            }
+            .confirmationDialog(game.promotions.first?.fusion == nil ? l("Promote to", "ترقية إلى") : l("Fuse into", "دمج إلى"), isPresented: Binding(
                 get: { !game.promotions.isEmpty },
                 set: { if !$0 { game.promotions = [] } }
             ), titleVisibility: .visible) {
                 ForEach(game.promotions, id: \.self) { move in
-                    if let kind = move.promotion {
+                    if let kind = move.promotion ?? move.fusion {
                         Button(l.piece(kind)) { game.submit(move) }
                     }
                 }
@@ -57,7 +61,7 @@ struct GameView: View {
 
     private func strip(_ match: Match) -> some View {
         HStack(spacing: 8) {
-            Text(verbatim: "#\(match.position.id)").font(.caption.bold())
+            Text(verbatim: match.position.kind == .catalog ? "#\(match.position.id)" : match.position.kind.title(l)).font(.caption.bold())
                 .foregroundStyle(.tint).padding(.leading, 12)
             if concealed(match) {
                 Label(l("Fog active", "الضباب نشط"), systemImage: "cloud.fog").font(.caption)
@@ -100,7 +104,7 @@ struct GameView: View {
             (game.mode == .local ? l("Player 2", "اللاعب الثاني") : game.opponent))
         let rating = mine ? game.local.rating.elo : game.strength
         return HStack(spacing: 11) {
-            Portrait(index: index, size: compact ? 34 : 44)
+            Portrait(index: index, size: compact ? 34 : 44, master: bot)
                 .padding(2)
                 .overlay(Circle().stroke(accent.opacity(active ? 1 : 0), lineWidth: 2))
                 .overlay(alignment: .bottomTrailing) {
@@ -110,7 +114,7 @@ struct GameView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(label).font(.headline).lineLimit(1).minimumScaleFactor(0.65)
-                    if game.mode == .bot {
+                    if game.mode == .bot && mine {
                         Text(verbatim: "(\(rating))").foregroundStyle(.secondary).font(.caption.bold())
                     }
                     if active && game.busy { ProgressView().controlSize(.mini) }
@@ -159,7 +163,9 @@ struct GameView: View {
                 }
                 HStack {
                     Button(l("Home", "الرئيسية")) { game.home() }
-                    Button(l("Log", "السجل")) { sheet = .history }.disabled(concealed(match))
+                    if game.result != .playing && !match.records.isEmpty {
+                        Button(l("Review", "التحليل")) { sheet = .review }.buttonStyle(.borderedProminent)
+                    }
                     if game.mode != .online { Button(l("Rematch", "إعادة اللعب")) { game.rematch() } }
                     if match.canUndo { Button(l("Undo", "تراجع")) { game.undo() } }
                 }.buttonStyle(.bordered)
@@ -178,9 +184,10 @@ struct GameView: View {
                         game.rotated.toggle()
                     }
                     tool("paintpalette", l("Themes", "المظاهر")) { sheet = .themes }
-                    tool("book", l("Guide", "الدليل")) { sheet = .guide }
+                    tool("flag.fill", l("Resign", "انسحاب")) { confirmResign = true }
+                        .foregroundStyle(.orange).disabled(game.wantsResignation)
                 }.padding(3).frosted(25)
-                if game.ghostMode {
+                if game.wantsResignation { ProgressView() } else if game.ghostMode {
                     Text(l("Choose a piece and an empty marked square.", "اختر قطعة ثم مربعًا فارغًا محددًا."))
                 } else if let s = game.selected, let piece = p.board[s] {
                     selection(piece, position: p)

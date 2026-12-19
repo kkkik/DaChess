@@ -45,19 +45,18 @@ struct Bot: Identifiable, Codable, Equatable {
     }
 
     static let roster = [
-        Bot("🐇", "Rabbit", "الأرنب", 300, .knight),
-        Bot("🐈", "Cat", "القط", 500, .pawn),
-        Bot("🐼", "Panda", "الباندا", 650, .bishop),
-        Bot("🦊", "Fox", "الثعلب", 800, .queen),
-        Bot("🐢", "Turtle", "السلحفاة", 950, .rook),
-        Bot("🐙", "Octopus", "الأخطبوط", 1100, .knight),
-        Bot("🦉", "Owl", "البومة", 1250, .bishop),
-        Bot("🐺", "Wolf", "الذئب", 1400, .rook),
-        Bot("🦅", "Falcon", "الصقر", 1550, .queen),
-        Bot("🐆", "Cheetah", "الفهد", 1700, .knight),
-        Bot("🪐", "Orbit", "المدار", 1850, .pawn),
-        Bot("♟", "BobbyFischer", "BobbyFischer", 2000, .bishop),
-        Bot("🐉", "Dragon", "التنين", 2200, .queen),
-        Bot("🐈‍⬛", "Stockcat", "Stockcat", 2400, .rook)
+        Bot("BF", "Bobby Fischer", "بوبي فيشر", 1700, .bishop),
+        Bot("MC", "Magnus Carlsen", "ماغنوس كارلسن", 1900, .pawn),
+        Bot("JB", "John Bartholomew", "جون بارثولوميو", 1100, .rook),
+        Bot("GK", "Garry Kasparov", "غاري كاسباروف", 1800, .knight)
     ]
+
+    func style(_ l: Language) -> String {
+        switch icon {
+        case "BF": return l("Open diagonals", "أقطار مفتوحة")
+        case "MC": return l("Positional", "تمركزي")
+        case "GK": return l("Attacking", "هجومي")
+        default: return l("Solid defense", "دفاع متين")
+        }
+    }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 enum ArtAssets {
+    static let masters = UIImage(named: "Masters", in: .main, compatibleWith: nil) ?? UIImage()
     static let portraits = UIImage(named: "Players", in: .main, compatibleWith: nil) ?? UIImage()
     static let knight = UIImage(named: "Crystal", in: .main, compatibleWith: nil) ?? UIImage()
 }
@@ -10,10 +11,12 @@ struct Portrait: View {
     let index: Int
     let size: CGFloat
 
+    var master = false
     var body: some View {
-        Image(uiImage: ArtAssets.portraits).resizable()
-            .frame(width: size * 4, height: size * 4)
-            .offset(x: -CGFloat(index % 4) * size, y: -CGFloat(index / 4) * size)
+        let width = master ? 2 : 4
+        Image(uiImage: master ? ArtAssets.masters : ArtAssets.portraits).resizable()
+            .frame(width: size * CGFloat(width), height: size * CGFloat(width))
+            .offset(x: -CGFloat(index % width) * size, y: -CGFloat(index / width) * size)
             .frame(width: size, height: size, alignment: .topLeading)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 1))
@@ -23,7 +26,7 @@ struct Portrait: View {
 }
 
 extension Bot {
-    var portrait: Int { Self.roster.firstIndex(where: { $0.id == id }) ?? 15 }
+    var portrait: Int { Self.roster.firstIndex(where: { $0.id == id }) ?? 0 }
 }
 
 // Draw directly in a 100-unit coordinate system for crisp board and tray sizes.
@@ -38,15 +41,15 @@ struct Chessman: View {
             let scale = bounds.width / 100
             context.scaleBy(x: scale, y: scale)
             let white = side == .white
-            let style = theme.pieces ?? .porcelain
+            let style = theme.pieces ?? .classic
             let body = Color(hex: white ? theme.ivory ?? style.colors.0 : theme.obsidian ?? style.colors.1)
-            let ink = Color(hex: "171522")
-            let trim = white ? ink : Color.white.opacity(0.76)
+            let ink = Color(hex: "0F1018")
+            let trim = white ? ink : Color.white.opacity(0.92)
             let shape = Silhouette(kind: kind, angular: style == .crystal)
-            let edge = StrokeStyle(lineWidth: 3.6, lineCap: .round, lineJoin: .round)
+            let edge = StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round)
             if !white {
-                context.stroke(shape.body, with: .color(.white.opacity(0.42)),
-                               style: StrokeStyle(lineWidth: 5.8, lineJoin: .round))
+                context.stroke(shape.body, with: .color(.white.opacity(0.74)),
+                               style: StrokeStyle(lineWidth: 7.2, lineJoin: .round))
             }
             context.fill(shape.body, with: .color(body))
             if style != .classic {

@@ -3,6 +3,8 @@ import Foundation
 struct Position: Equatable, Codable {
     let id: Int
     let rules: Rules
+    private var variant: GameKind?
+    var kind: GameKind { variant ?? .catalog }
     var board: [Piece?]
     var visits = [Int](repeating: 0, count: 64)
     var turn = Side.white
@@ -15,10 +17,22 @@ struct Position: Equatable, Codable {
     var placed = false
     var unseenKing: Side? // Search only, for a masked fog position.
 
-    init(id: Int, rules: Rules = Rules()) {
-        self.id = id
-        self.rules = rules
-        board = Start.board(id)
+    init(id: Int, rules: Rules = Rules(), kind: GameKind = .catalog) {
+        self.id = kind == .catalog ? id : 518
+        variant = kind
+        var enabled = rules
+        if kind == .intelligence { enabled.fusion = true }
+        self.rules = enabled
+        board = Start.board(kind == .catalog ? id : 518)
+        if kind == .intelligence {
+            for side in Side.allCases {
+                for file in 0..<8 {
+                    let square = (side.home + 2 * side.step) * 8 + file
+                    board[square] = Piece(id: square, kind: .pawn, side: side, moved: true)
+                }
+                for file in [1, 6] { board[side.home * 8 + file]?.kind = .chancellor }
+            }
+        }
     }
 
     func open(_ s: Int) -> Bool { visits[s] < 3 }
@@ -118,9 +132,17 @@ struct Position: Equatable, Codable {
             var move = Move(from: s, to: dest)
             if let target = board[dest] {
                 if target.side == turn {
-                    guard rules.fusion, !target.refusing,
-                          let fused = piece.kind.fused(with: target.kind) else { return }
-                    move.fusion = fused
+                    guard rules.fusion, !target.refusing else { return }
+                    var product = piece.kind.fused(with: target.kind)
+                    if kind == .intelligence {
+                        let pair: Set<Kind> = [piece.kind, target.kind]
+                        if pair == [.pawn] {
+                            result.append(Move(from: s, to: dest, fusion: .knight))
+                        } else if pair == [.pawn, .bishop] { product = .rook }
+                        else if pair == [.pawn, .rook] { product = .queen }
+                    }
+                    guard let product else { return }
+                    move.fusion = product
                 } else if forward || target.kind == .king { return }
             } else if foot && !forward && distance(s, dest) == 1 {
                 guard piece.kind == .pawn, dest == passing,

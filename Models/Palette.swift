@@ -71,7 +71,7 @@ enum Finish: String, Codable, CaseIterable {
 
     var colors: (String, String) {
         switch self {
-        case .classic: return ("FFFFFF", "353439")
+        case .classic: return ("FFFFFF", "191B22")
         case .porcelain: return ("FFF6E7", "322F35")
         case .midnight: return ("D9F2FF", "192F62")
         case .gold: return ("FFE1A2", "3B2419")

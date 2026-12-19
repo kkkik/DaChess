@@ -12,6 +12,7 @@ struct BoardView: View {
     @Bindable var game: GameModel
     let p: Position
     let size: CGFloat
+    var reviewMove: Move? = nil
     @State private var dragging: Int?
     @State private var translation: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -77,7 +78,7 @@ struct BoardView: View {
                     .transition(reduce ? .opacity : .scale(scale: 0.38).combined(with: .opacity))
                     .position(point(item.square))
                     .offset(dragging == item.square ? translation : .zero)
-                    .zIndex(dragging == item.square ? 2 : 1)
+                    .zIndex(dragging == item.square ? 3 : (item.square == checked ? 2 : 1))
                     .animation(reduce || dragging != nil ? nil : .spring(duration: 0.30, bounce: 0.13), value: item.square)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -129,7 +130,8 @@ struct BoardView: View {
     private func tile(_ s: Int, seen: Bool, target: Move?, check: Bool, probe: Bool) -> some View {
         let light = (s / 8 + s % 8) % 2 == 1
         let base = Color(hex: light ? game.theme.light : game.theme.dark)
-        let last = game.last?.to == s || game.last?.from == s
+        let highlight = reviewMove ?? game.last
+        let last = highlight?.to == s || highlight?.from == s
         ZStack {
             base
             if !seen {
@@ -139,7 +141,7 @@ struct BoardView: View {
                 Color.black
                 Image(systemName: "circle.dotted").foregroundStyle(.gray)
             } else {
-                if last && !p.rules.fog { Color(hex: "F5FF56").opacity(0.52) }
+                if last && (!p.rules.fog || reviewMove != nil) { Color(hex: "F5FF56").opacity(0.52) }
                 if game.selected == s { Color.yellow.opacity(0.33) }
                 if check { Color.red.opacity(0.7) }
 
@@ -185,11 +187,14 @@ struct BoardView: View {
             Chessman(kind: piece.kind, side: piece.side, theme: game.theme, size: cell * 0.97)
                 .id(piece.kind)
                 .transition(.scale.combined(with: .opacity))
-                .opacity(piece.tired ? 0.62 : 1)
-            if piece.kind == .king && game.result != .playing {
+                .opacity(piece.tired ? 0.82 : 1)
+            if reviewMove == nil && piece.kind == .king && game.result != .playing {
                 if case .mate(let winner) = game.result {
-                    badge(winner == piece.side ? "crown.fill" : "flag.fill", winner == piece.side ? .yellow : .red)
-                        .offset(x: -cell * 0.32, y: -cell * 0.31)
+                    if winner == piece.side {
+                        badge("crown.fill", .yellow).offset(x: -cell * 0.32, y: -cell * 0.31)
+                    } else {
+                        FallingCrown(cell: cell, direction: square(item.square) % 8 == 7 ? -1 : 1)
+                    }
                 }
             }
             if piece.fused || [.vanguard, .archbishop, .chancellor, .empress].contains(piece.kind) {
@@ -255,5 +260,24 @@ private struct Dissolve: View {
         .scaleEffect(expanded ? 1 : 0.2).opacity(expanded ? 0 : 1)
         .onAppear { withAnimation(.easeOut(duration: 0.55)) { expanded = true } }
         .allowsHitTesting(false)
+    }
+}
+
+private struct FallingCrown: View {
+    let cell: CGFloat
+    let direction: CGFloat
+    @State private var dropped = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var body: some View {
+        Image(systemName: "crown.fill")
+            .font(.system(size: cell * 0.38, weight: .bold))
+            .foregroundStyle(.yellow.gradient)
+            .shadow(color: .black.opacity(0.9), radius: 1.5, y: 1)
+            .rotationEffect(.degrees(dropped ? Double(direction) * 63 : 0))
+            .offset(x: dropped ? cell * 0.47 * direction : 0, y: dropped ? cell * 0.26 : -cell * 0.30)
+            .onAppear {
+                if reduce { dropped = true }
+                else { withAnimation(.spring(duration: 0.72, bounce: 0.32).delay(0.34)) { dropped = true } }
+            }
     }
 }

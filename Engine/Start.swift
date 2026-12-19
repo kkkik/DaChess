@@ -1,5 +1,17 @@
 import Foundation
 
+enum GameKind: String, Codable, CaseIterable {
+    case standard, catalog, intelligence
+
+    func title(_ l: Language) -> String {
+        switch self {
+        case .standard: return l("Standard", "اعتيادي")
+        case .catalog: return "Chess1048"
+        case .intelligence: return l("Intelligence", "شطرنج الذكاء")
+        }
+    }
+}
+
 enum Start {
     static let range = 0..<1048
 
