@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+*.xcodeproj/
+DerivedData/
+Resources/Info.plist
+Server/arbiter
+__pycache__/
+*.ipa
+Payload/
+.DS_Store
+*.xcuserstate

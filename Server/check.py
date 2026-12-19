@@ -1,0 +1,31 @@
+"""Integration test against a local, empty service."""
+import json
+from urllib.request import Request, urlopen
+
+
+def send(**body):
+    request = Request("http://127.0.0.1:9000/match", json.dumps(dict(ply=0) | body).encode(),
+                      {"Content-Type": "application/json"})
+    with urlopen(request, timeout=4) as response:
+        return json.load(response)
+
+
+assert "error" in send(name="")
+a = send(name="لاعب")["token"]
+second = send(name="Guest")
+b = second["token"]
+first = send(token=a)
+assert first["start"] == second["start"] and first["side"] != second["side"]
+white, black = (a, b) if first["side"] == 0 else (b, a)
+assert "error" in send(token=black, move={"from": 48, "to": 40})
+assert "error" in send(token=white, move={"from": 99, "to": -1})
+for square in range(8, 16):
+    move = {"from": square, "to": square + 8}
+    if "error" not in send(token=white, move=move):
+        break
+assert send(token=white, move=move)["moves"] == [move]
+assert send(token=black)["moves"] == [move]
+assert send(token=white, leave=True)["ended"]
+assert send(token=black, ply=1)["ended"]
+send(token=black, leave=True)
+print("Matched, validated, replayed and disconnected two guests.")

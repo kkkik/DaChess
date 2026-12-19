@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="sea" cx="0.15" cy="0.08" r="1.18">
+      <stop stop-color="#1e796f"/><stop offset="0.57" stop-color="#0a333b"/><stop offset="1" stop-color="#061525"/>
+    </radialGradient>
+    <linearGradient id="jade" x2=".6" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".5" stop-color="#c6ffea"/><stop offset="1" stop-color="#49d7b3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sea)"/>
+  <circle cx="512" cy="512" r="423" fill="none" stroke="#a3ffdd" stroke-opacity=".24" stroke-width="3"/>
+  <path d="M429 193Q783 161 803 587L706 531Q727 586 724 631L650 598Q687 668 685 710H351Q375 634 472 549Q551 476 508 388L375 519Q328 566 277 518L218 460Q205 445 226 422L356 271L353 153Z" fill="url(#jade)"/>
+  <path d="M505 388Q621 425 587 571Q663 405 540 297Z" fill="#0d383b"/>
+  <path d="M377 324L439 299L406 354Z" fill="#0a3138"/>
+  <path d="M287 794Q287 754 326 754H706Q745 754 745 794V825H287Z" fill="url(#jade)"/>
+  <path d="M718 127Q724 190 782 199Q724 207 718 271Q710 207 653 199Q710 190 718 127Z" fill="#fbdf98"/>
+</svg>
