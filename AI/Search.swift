@@ -41,6 +41,7 @@ struct Search {
         }
         let depth = elo < 750 ? 1 : elo < 1450 ? 2 : elo < 2100 ? 3 : 4
         let noise = max(0, 2400 - elo) * max(0, 2400 - elo) / 16500
+        var limit = Limit(deadline: deadline)
         var best = fallback
         var roots = ordered(moves, model)
         for level in 1...depth {
@@ -52,7 +53,7 @@ struct Search {
                 child.advance(move)
                 let style = preference(move, in: model, after: child)
                 let bias = Int.random(in: -noise...noise) + style
-                let score = bias - negamax(child, level - 1, -1_000_000, bias - alpha)
+                let score = bias - negamax(child, level - 1, -1_000_000, bias - alpha, &limit)
                 if stopped { break }
                 scores.append((move, score))
                 alpha = max(alpha, score)
@@ -74,24 +75,38 @@ struct Search {
         }
     }
 
-    private func negamax(_ p: Position, _ depth: Int, _ lower: Int, _ upper: Int) -> Int {
-        if stopped || p.quiet >= 100 { return 0 }
+    // Live opponents obey their clock. Review work depends only on the position.
+    private struct Limit {
+        var deadline: ContinuousClock.Instant?
+        var nodes = Int.max
+        var exhausted: Bool {
+            Task.isCancelled || nodes < 0 || (deadline.map { ContinuousClock.now >= $0 } ?? false)
+        }
+    }
+
+    private func negamax(_ p: Position, _ depth: Int, _ lower: Int, _ upper: Int, _ limit: inout Limit) -> Int {
+        limit.nodes -= 1
+        if limit.exhausted { return 0 }
+        if p.quiet >= 100 && !p.inCheck(p.turn) { return 0 }
         if p.unseenKing == nil && p.insufficient { return 0 }
         if depth == 0 {
-            if p.inCheck(p.turn) && p.legal().isEmpty { return -500_000 }
-            return evaluate(p)
+            if p.unseenKing == nil && p.legal(firstOnly: true).isEmpty {
+                return p.inCheck(p.turn) ? -500_000 : 0
+            }
+            return p.quiet >= 100 ? 0 : evaluate(p)
         }
         let moves = p.legal()
         if moves.isEmpty {
             if p.unseenKing == p.turn { return evaluate(p) }
             return p.inCheck(p.turn) ? -500_000 - depth : 0
         }
+        if p.quiet >= 100 { return 0 }
         var alpha = lower
         for move in ordered(moves, p) {
             var child = p
             child.advance(move)
-            alpha = max(alpha, -negamax(child, depth - 1, -upper, -alpha))
-            if alpha >= upper || stopped { break }
+            alpha = max(alpha, -negamax(child, depth - 1, -upper, -alpha, &limit))
+            if alpha >= upper || limit.exhausted { break }
         }
         return alpha
     }
@@ -132,30 +147,23 @@ struct Search {
 }
 
 extension Search {
-    // No style bias or random error in review. Keep the last completed depth so a
-    // short deadline never compares two candidates evaluated at different depths.
+    // Always examine the opposing reply. Deeper iterations share a fixed node
+    // allowance, and only a fully completed iteration may change the result.
     func compare(_ p: Position, played: Move, legal: [Move]) -> Comparison? {
         var alternatives = ordered(legal.filter { $0 != played }, p)
         var finished: Comparison?
-        for depth in 1...5 {
+        var limit = Limit()
+        for depth in 2...5 {
+            if depth == 3 { limit.nodes = p.rules.rebels ? 2400 : 6000 }
             var best = played
             var bestScore = -1_000_000
             var actual = 0
             for move in [played] + alternatives {
-                if Task.isCancelled || (depth > 1 && stopped) { return finished }
                 var child = p
                 child.advance(move)
-                let value: Int
-                if depth == 1 {
-                    if child.legal().isEmpty {
-                        value = child.inCheck(child.turn) ? 500_000 : 0
-                    } else {
-                        value = child.insufficient || child.quiet >= 100 ? 0 : -evaluate(child)
-                    }
-                } else {
-                    value = -negamax(child, depth - 1, -1_000_000, -bestScore)
-                    if stopped { return finished }
-                }
+                let value = -negamax(child, depth - 1, -1_000_000, -bestScore, &limit)
+                if Task.isCancelled { return nil }
+                if limit.exhausted { return finished }
                 if move == played { actual = value }
                 if value > bestScore { best = move; bestScore = value }
             }

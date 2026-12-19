@@ -168,7 +168,7 @@ struct Position: Equatable, Codable {
         return result
     }
 
-    func legal() -> [Move] {
+    func legal(firstOnly: Bool = false) -> [Move] {
         var ready: [Move] = [], tired: [Move] = []
         for s in board.indices {
             guard let piece = board[s], piece.side == turn, !piece.refusing else { continue }
@@ -178,7 +178,8 @@ struct Position: Equatable, Codable {
                 guard !next.inCheck(turn) else { continue }
                 if piece.tired || move.castleRook.map({ board[$0]?.tired == true }) == true {
                     tired.append(move)
-                } else { ready.append(move) }
+                } else if firstOnly { return [move] }
+                else { ready.append(move) }
             }
         }
         return ready.isEmpty && !tired.isEmpty && inCheck(turn) ? tired : ready

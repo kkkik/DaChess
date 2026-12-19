@@ -254,8 +254,8 @@ struct ReviewScreen: View {
                 }.buttonStyle(.bordered)
             }
             if let warning { Text(warning).font(.footnote).foregroundStyle(.orange) }
-            Text(l("Estimated move quality from a time-limited search. AI explanations can be wrong.",
-                   "التصنيفات تقديرية وتعتمد على بحث محدود الوقت. قد يخطئ الشرح الآلي."))
+            Text(l("Move grades are estimates from a limited search. AI explanations can be wrong.",
+                   "التصنيفات تقديرية وتعتمد على بحث محدود العمق. قد يخطئ الشرح الآلي."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

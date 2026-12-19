@@ -164,7 +164,7 @@ struct GameView: View {
                 HStack {
                     Button(l("Home", "الرئيسية")) { game.home() }
                     if game.result != .playing && !match.records.isEmpty {
-                        Button(l("Review", "التحليل")) { sheet = .review }.buttonStyle(.borderedProminent)
+                        Button(l("Review", "التحليل")) { sheet = .review }.buttonStyle(.borderedProminent).foregroundStyle(.black)
                     }
                     if game.mode != .online { Button(l("Rematch", "إعادة اللعب")) { game.rematch() } }
                     if match.canUndo { Button(l("Undo", "تراجع")) { game.undo() } }

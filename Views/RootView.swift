@@ -47,7 +47,11 @@ struct RootView: View {
     @Bindable var game: GameModel
     @State private var sheet: Sheet?
     @State private var confirm = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var intro = ProcessInfo.processInfo.environment["DACHESS_PREVIEW"] == nil
+    #else
     @State private var intro = true
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.scenePhase) private var phase
     var l: Language { game.lang }

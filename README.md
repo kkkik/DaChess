@@ -89,7 +89,7 @@ The editable number controls depth (1–4 plies), time budget and error distribu
 
 ## Post-game review and optional Groq
 
-Open Review after a game with at least one move. A local engine replays the game and ranks legal alternatives with a bounded iterative alpha-beta search. The displayed depth is the last completed depth, up to five plies. The engine compares the actual move and the strongest alternative at equal depth. The graph shows the signed evaluation from White’s perspective. Tap the graph, a category or a move to compare two read-only board positions. This does not alter the match.
+Open Review after a game with at least one move. A local engine replays the game and ranks legal alternatives with a bounded iterative alpha-beta search. The search always considers the reply and deepens to at most five plies. Deeper iterations use a fixed node allowance per move so the local assessment is repeatable across devices. The displayed depth is the last completed depth. The engine compares the actual move and the strongest alternative at equal depth. The graph shows the signed evaluation from White’s perspective. Tap the graph, a category or a move to compare two read-only board positions. This does not alter the match.
 
 Local grades are estimates. Strong means at most 20 centipawns lost, Good 21–99, and Bad 100 or more. Brilliant requires a piece offered to a less valuable legal attacker, a near-best outcome and at least three plies of search. These heuristics can miss longer tactics. Fog is lifted for review. The analysis evaluates real moves and does not price the psychological effect of ghosts.
 
@@ -148,6 +148,6 @@ git push -u origin main
 Optional versioned release after checking the first build.
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v3.0.0
+git push origin v3.0.0
 ```

@@ -93,7 +93,7 @@ enum Reviewer {
 
     // Old saves only have notation. Recover it by matching legal moves without
     // guessing a move when a record is ambiguous.
-    static func analyze(_ match: Match, budget: Int = 180,
+    static func analyze(_ match: Match,
                         progress: @Sendable (Int) async -> Void = { _ in }) async throws -> [TurnReview] {
         let final = match.position
         var p = Position(id: final.id, rules: final.rules, kind: final.kind)
@@ -113,7 +113,7 @@ enum Reviewer {
                 guard matching.count == 1 else { throw Failure.missingHistory }
                 move = matching[0]
             }
-            let search = Search(bot: Bot.roster[0], elo: 2600, budget: budget)
+            let search = Search(bot: Bot.roster[0], elo: 2600)
             guard let score = search.compare(p, played: move, legal: legal) else { throw CancellationError() }
             var alternative = p
             let best = alternative.advance(score.best).notation

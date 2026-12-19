@@ -82,6 +82,27 @@ final class EditionTests: XCTestCase {
         XCTAssertEqual(Cue.forMove(move, capture: true, check: true, result: .mate(.white)), .mate)
     }
 
+    func testReviewFindsMateThreatEvenAfterBotDeadline() throws {
+        var p = Position(id: 518, kind: .standard)
+        for (a,b) in [(12,28),(52,36),(5,26),(57,42),(3,39)] {
+            p.advance(Move(from: a, to: b))
+        }
+        let played = Move(from: 62, to: 45)
+        let moves = p.legal()
+        let expired = Search(bot: Bot.roster[0], elo: 200, budget: 0)
+        let fresh = Search(bot: Bot.roster.last!, elo: 2600)
+        let first = try XCTUnwrap(expired.compare(p, played: played, legal: moves))
+        let second = try XCTUnwrap(fresh.compare(p, played: played, legal: moves))
+        XCTAssertGreaterThanOrEqual(first.depth, 2)
+        XCTAssertLessThanOrEqual(first.playedScore, -500_000)
+        XCTAssertEqual(first.grade(sacrifice: false), .bad)
+        XCTAssertNotEqual(first.best, played)
+        XCTAssertEqual(first.best, second.best)
+        XCTAssertEqual(first.depth, second.depth)
+        XCTAssertEqual(first.playedScore, second.playedScore)
+        XCTAssertEqual(first.score, second.score)
+    }
+
     func testReviewReplayAndGroqValidation() async throws {
         var match = Match(position: Position(id: 518, kind: .standard), practice: false, bot: true)
         for (a,b) in [(12,28),(52,36),(5,26),(57,42),(3,39),(62,45),(39,53)] {
@@ -89,7 +110,7 @@ final class EditionTests: XCTestCase {
         }
         XCTAssertEqual(match.result(match.position.legal()), .mate(.white))
         let copy = try JSONDecoder().decode(Match.self, from: JSONEncoder().encode(match))
-        let rows = try await Reviewer.analyze(copy, budget: 90)
+        let rows = try await Reviewer.analyze(copy)
         XCTAssertEqual(rows.count, 7)
         XCTAssertEqual(rows.last?.board(best: false).board, match.position.board)
         XCTAssertEqual(rows.last?.grade, .strong)
