@@ -175,7 +175,7 @@ private struct OpeningScene: View {
         ZStack {
             Color(hex: "040216").ignoresSafeArea()
             VStack(spacing: 8) {
-                Image("Crystal").resizable().scaledToFit()
+                Image(uiImage: ArtAssets.knight).resizable().scaledToFit()
                     .frame(maxWidth: 310, maxHeight: 310)
                     .mask(RadialGradient(colors: [.black, .black, .clear], center: .center,
                                          startRadius: 75, endRadius: 159))

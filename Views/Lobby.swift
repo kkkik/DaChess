@@ -143,7 +143,7 @@ struct Lobby: View {
     private var hero: some View {
         ZStack(alignment: .leading) {
             Color(hex: "110D29")
-            Image("Crystal").resizable().scaledToFit().scaleEffect(x: l.ar ? -1 : 1, y: 1)
+            Image(uiImage: ArtAssets.knight).resizable().scaledToFit().scaleEffect(x: l.ar ? -1 : 1, y: 1)
                 .mask(LinearGradient(colors: [.clear, .black, .black], startPoint: .leading, endPoint: .center))
                 .frame(maxWidth: .infinity, alignment: .trailing)
             VStack(alignment: .leading, spacing: 7) {
@@ -151,7 +151,7 @@ struct Lobby: View {
                 Text("Chess1048").font(.system(size: 31, weight: .black, design: .rounded))
                 if let saved = game.local.game {
                     Button { game.resume() } label: {
-                        Label(l("Resume", "متابعة") + "  #\(saved.match.position.id)", systemImage: "play.fill")
+                        Label(l("Resume", "متابعة") + "  \u{2066}#\(saved.match.position.id)\u{2069}", systemImage: "play.fill")
                     }.font(.footnote.bold()).padding(10).frosted(16)
                 } else {
                     Button {
@@ -159,7 +159,7 @@ struct Lobby: View {
                         if game.mode == .online { game.mode = .bot }
                         page = .position
                     } label: {
-                        Label(l("Daily", "اليومية") + "  #\(Start.daily())", systemImage: "calendar")
+                        Label(l("Daily", "اليومية") + "  \u{2066}#\(Start.daily())\u{2069}", systemImage: "calendar")
                             .font(.footnote.bold()).padding(10).frosted(16)
                     }
                 }

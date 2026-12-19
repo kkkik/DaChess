@@ -1,11 +1,17 @@
 import SwiftUI
+import UIKit
+
+enum ArtAssets {
+    static let portraits = UIImage(named: "Players", in: .main, compatibleWith: nil) ?? UIImage()
+    static let knight = UIImage(named: "Crystal", in: .main, compatibleWith: nil) ?? UIImage()
+}
 
 struct Portrait: View {
     let index: Int
     let size: CGFloat
 
     var body: some View {
-        Image("Players").resizable()
+        Image(uiImage: ArtAssets.portraits).resizable()
             .frame(width: size * 4, height: size * 4)
             .offset(x: -CGFloat(index % 4) * size, y: -CGFloat(index / 4) * size)
             .frame(width: size, height: size, alignment: .topLeading)
