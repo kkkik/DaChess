@@ -91,7 +91,7 @@ struct RootView: View {
                 Image(systemName: "lock.fill").font(.largeTitle)
             }
         }
-        .task(id: game.match?.position.ply) {
+        .task(id: game.clock?.active) {
             guard game.mode != .online, game.clock != nil else { return }
             while !Task.isCancelled && game.result == .playing {
                 game.checkTime()

@@ -27,4 +27,28 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(DuelClock.format(8.75), "0:08.8")
         XCTAssertEqual(DuelClock.format(300), "5:00")
     }
+
+    func testCheckmateFreezesClockBeforeLaterTimeout() throws {
+        var m = Match(position: Position(id: 518), practice: false, bot: false,
+                      tempo: Tempo(seconds: 10), now: start)
+        let moves = [(13,21), (52,36), (14,30), (59,31)]
+        for (i, pair) in moves.enumerated() {
+            XCTAssertTrue(m.play(Move(from: pair.0, to: pair.1), at: start + Double(i + 1)))
+        }
+        XCTAssertNil(m.clock?.active)
+        XCTAssertEqual(m.result(m.position.legal(), at: start + 1000), .mate(.black))
+        XCTAssertEqual(m.clock?.left(.white, at: start + 1000), 8)
+    }
+
+    func testCustomPiecePaletteRoundTrip() throws {
+        var p = Palette.presets[0]
+        for finish in Finish.allCases {
+            p.pieces = finish
+            p.ivory = finish.colors.0
+            p.obsidian = finish.colors.1
+            XCTAssertEqual(Palette.read(try JSONEncoder().encode(p)), p)
+        }
+        p.ivory = p.obsidian
+        XCTAssertFalse(p.valid)
+    }
 }

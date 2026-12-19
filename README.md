@@ -2,11 +2,19 @@
 
 An iPhone and iPad chess game in Swift and SwiftUI, for iOS 17+. The app appears as **Dachess**. The project, scheme, target and archive use **Chess1048**.
 
+## Dachess 2.0
+
+The home screen pairs a crystal knight with illustrated rivals. Pick a bot portrait, tap its Elo to adjust strength, and open the clock beside Play now. The nine presets combine the optional rules independently of the opening. For standard chess select Classic and opening #518.
+
+The match screen puts a scrolling move strip above the board, with an avatar, capture tray, material estimate and clock for each side. The tray and move strip stay hidden for active fog games. Use the glass toolbar to flip the board, read the guide or change its appearance. Checkmate marks the winning king. Offline players can replay the same opening after the result.
+
 ## بالعربية
 
 - أدخل اسم عرض مستعارًا بلا حساب. بدّل بين العربية والإنجليزية من الشريط العلوي. تتبع القوائم اتجاه اللغة وتظل إحداثيات الشطرنج ثابتة.
 - اختر بوتًا من ١٤ خصمًا، منهم القط والأرنب وStockcat وBobbyFischer، أو حدّد قوة تقريبية بين ٢٠٠ و٢٦٠٠. يبدأ تقييمك المحلي من ١٠٠٠. لا تُحتسب إلا مباريات البوت المكتملة.
-- اختر اللعب المحلي لشخصين على الجهاز نفسه. يظهر حاجز بين الأدوار، ويُسمح بالتراجع عن آخر نقلة مرة واحدة في التدريب فقط.
+- اضغط الساعة بجانب «العب الآن» لاختيار ١٠ أو ٣٠ ثانية أو ١ أو ٣ أو ٥ أو ١٠ أو ١٥ أو ٣٠ دقيقة أو بلا وقت. يتيح الوقت المخصص تحديد الدقائق والثواني وزيادة لكل نقلة.
+- اختر اللعب المحلي لشخصين على الجهاز نفسه. تبقى الرقعة ثابتة في اللعب المؤقت ما لم يُفعّل الضباب أو الوهم. يظهر حاجز للخصوصية في اللعب بلا وقت أو عند إخفاء المعلومات. يُسمح بالتراجع عن آخر نقلة مرة واحدة في التدريب فقط.
+- من المظاهر اختر واحدًا من ٢٠ مظهر رقعة و٦ خامات للقطع، أو اختر ألوانًا خاصة. اختر صورة اللاعب من ١٦ صورة بالضغط على اسم العرض.
 - للعب مع شخص آخر عبر الإنترنت، استخدما عنوان HTTPS نفسه لخادم المطابقة المرفق. [إعداد الخادم](Server/README.md). لا يوجد خادم عام مُفعّل تلقائيًا.
 - اختر بداية عشوائية أو يومية أو رقمًا من ٠ إلى ١٠٤٧. الوضعية ٥١٨ تقليدية. حرّك الملك إلى الرخ للتبييت. فعّل «فوضى شاملة» لتجربة جميع القواعد. افتح رمز الكتاب لشرح القواعد وشجرة الدمج بالعربية.
 - من رمز الألوان اختر مظهرًا أو عدّل الألوان واحفظها. يمكن استيراد وتصدير ملفات JSON من تطبيق الملفات.
@@ -31,10 +39,16 @@ Use a nickname of 1–20 characters. Letters, digits, spaces, hyphens and unders
 | Mode | Rules and progress |
 | --- | --- |
 | Bots | White against one of 14 AI profiles. Choose a preset or enter an exact target from 200–2600. |
-| Local | Pass the device, reveal the board and play from the active side. Practice permits one undo of the latest turn, including effects. |
+| Local | Timed games share a fixed board unless fog or ghosts require a private handoff. Practice permits one undo including clock restoration. |
 | Online | Two guests in a shared HTTPS queue. Random color and ID, base Chess1048 rules, unrated. A second player and deployed [match service](Server/README.md) are required. |
 
 Tap a piece and its destination or drag it. Select a king then the eligible rook to castle, including positions where a piece already occupies its final square. White finishes with king/rook on c1/d1 or g1/f1, mirrored for Black. The engine handles pins, en passant, four promotion choices, check, checkmate and stalemate. Repetition at three occurrences and 100 quiet plies are automatic draws. Insufficient-material detection is conservative with modifiers. The log includes captures, merges, promotions and void losses.
+
+### Clocks
+
+Choose 10s, 30s, 1m, 3m, 5m, 10m, 15m, 30m, untimed, or 0–180 minutes plus 0–59 seconds (minimum 1s). Add 0–60 seconds per completed move. Each side starts with the full duration. The clock starts immediately, displays tenths below ten seconds, and expires when the active bank reaches zero. A flag awards the opponent a win. Bot strength is time-budgeted in short games.
+
+Elapsed time counts in sheets and background, and while away from an offline timed save. Returning rechecks the saved deadline. In private local handoffs the new clock starts on reveal. Online time is enforced by the server, with clients displaying interpolated estimates between replies. Queue partners need matching base time and increment. Short online clocks are sensitive to network delay.
 
 ### 1,048 starts
 
@@ -73,10 +87,10 @@ The editable number controls depth (1–4 plies), time budget and error distribu
 
 ## Themes
 
-Select the palette icon for 12 presets, a color editor, import and export. Applying a theme saves it locally. To create an external theme, copy [Aurora.json](Resources/Aurora.json), edit the values and import from Files. Each color is six hexadecimal RGB digits without a hash. Files must be at most 4096 bytes. Use a dark backdrop, bright accent and clearly contrasting tiles. Invalid files leave the active theme unchanged.
+Select the palette icon for 20 board presets, six independent piece finishes, color editing, import and export. The optional JSON keys `pieces` (classic, porcelain, midnight, gold, jade, crystal), `ivory` and `obsidian` customize the hand-drawn vector pieces. Applying a theme saves it locally. To create an external theme, copy [Aurora.json](Resources/Aurora.json), edit the values and import from Files. Each color is six hexadecimal RGB digits without a hash. Files must be at most 4096 bytes. Use a dark backdrop, bright accent and clearly contrasting tiles. Invalid files leave the active theme unchanged.
 
 ```json
-{"name":"Aurora","light":"DBFCED","dark":"385381","accent":"8EFFCB","backdrop":"101B33"}
+{"name":"Aurora","light":"DBFCED","dark":"385381","accent":"8EFFCB","backdrop":"101B33","pieces":"crystal","ivory":"F1FAFF","obsidian":"281A5B"}
 ```
 
 ## Verify and build
@@ -91,7 +105,7 @@ xcodebuild -project Chess1048.xcodeproj -scheme Chess1048 -configuration Release
 
 The suite enumerates all starts and 1,920 isolated Chess960 castling cases, checks classical depth-three perft (8,902), and exercises special moves, variant interactions, AI, local saves and undo. [Server/check.py](Server/check.py) tests two clients against a running local arbiter.
 
-[GitHub Actions](.github/workflows/build-ipa.yml) tests the Swift package and server, generates the project on macos-latest, builds for physical iOS, verifies the payload and uploads **Chess1048-unsigned**. Open Actions → Dachess iOS → successful run → Artifacts. Extract the downloaded ZIP once to get **Chess1048.ipa**. A pushed v-prefixed tag also creates a GitHub release.
+[GitHub Actions](.github/workflows/build-ipa.yml) tests the Swift package and server, generates the project on macos-latest, builds for physical iOS, verifies the payload and uploads **Chess1048-unsigned**. Open Actions → Dachess iOS → successful run → Artifacts. Extract the downloaded ZIP once to get **Chess1048.ipa**. A pushed v-prefixed tag also creates a GitHub release. The separate Dachess-Previews artifact contains Arabic and English home and match screenshots generated by an iPhone simulator using fixture data only in Debug builds.
 
 **Signing is required for installation on standard iOS.** The unsigned IPA is a packaging artifact. Develop on a phone with Xcode automatic signing, or use an appropriate signed distribution archive and provisioning profile. A simulator runs the simulator build from Xcode. Before distribution, test on physical iPhones and iPads, review privacy disclosures for your match host, and verify the two-device connection and accessibility.
 
@@ -101,7 +115,7 @@ The suite enumerates all starts and 1,920 isolated Chess960 castling cases, chec
 - Models contains pieces, preferences, ratings, bilingual text and the guest protocol.
 - Engine contains the catalog, legal move generator, effects and match history.
 - AI contains the search. Views contains the lobby, board, themes, history and guide.
-- Resources contains the app icon, original vector, example palette and privacy manifest.
+- Resources contains the crystal app icon, portrait atlas, example palette and privacy manifest.
 - Server contains the Swift arbiter, HTTP adapter, container and integration test.
 - Tests contains the Swift package tests.
 

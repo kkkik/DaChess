@@ -1,10 +1,10 @@
 # Guest matchmaking · مطابقة الضيوف
 
-يقترن أول لاعبين ينتظران على الخادم نفسه. يختار الخادم اللون والوضعية عشوائيًا ويتحقق من النقلات. لا حسابات أو دردشة أو تقييم عام. استخدم اسمًا مستعارًا فقط. شغّل الخدمة خلف HTTPS وأضف رابطًا ينتهي بـ `/match` إلى إعدادات اللعبة. يجب أن يستخدم اللاعبان الرابط نفسه.
+يقترن أول لاعبين ينتظران على الخادم نفسه مع إعدادات وقت متطابقة. يختار الخادم اللون والوضعية عشوائيًا ويتحقق من النقلات. لا حسابات أو دردشة أو تقييم عام. استخدم اسمًا مستعارًا فقط. شغّل الخدمة خلف HTTPS وأضف رابطًا ينتهي بـ `/match` إلى إعدادات اللعبة. يجب أن يستخدم اللاعبان الرابط نفسه.
 
 ## Run one instance
 
-The Swift process owns a single in-memory queue. A Python 3.10+ standard-library HTTP adapter serializes requests to it. Build from the repository root on Linux with Swift 5.9+ or macOS with Xcode.
+The Swift process owns in-memory queues grouped by time control. A Python 3.10+ standard-library HTTP adapter serializes requests to it. Build from the repository root on Linux with Swift 5.9+ or macOS with Xcode.
 
 ```sh
 swiftc -O Models/*.swift Engine/*.swift Server/main.swift -o Server/arbiter
@@ -29,7 +29,7 @@ docker run -d --name dachess-match --restart unless-stopped -p 127.0.0.1:9000:90
 Point DNS for a domain you control to the host. Terminate TLS on the same machine. For example, replace the domain below with yours in an Nginx HTTPS virtual host with a valid certificate. Configure the two zones in the enclosing http block.
 
 ```nginx
-limit_req_zone $binary_remote_addr zone=guest_rate:10m rate=8r/s;
+limit_req_zone $binary_remote_addr zone=guest_rate:10m rate=24r/s;
 limit_conn_zone $binary_remote_addr zone=guest_conn:10m;
 server {
     listen 443 ssl;
@@ -52,7 +52,7 @@ Keep port 9000 private. In the app, choose Online and enter `https://play.exampl
 
 ## Protocol and limits
 
-- POST JSON to /match. Join with `{"name":"Falcon","ply":0}`. Store the returned private random token in memory. Poll once per second with `{"token":"…","ply":0}`.
+- POST JSON to /match. Join with `{"name":"Falcon","ply":0}`. Store the returned private random token in memory. For timed pairing include `"tempo":{"seconds":300,"increment":2}` in the join request. The server starts both banks at pairing, checks active elapsed time before accepting a move and returns remaining seconds under `clock.white` and `clock.black`. Poll once per second while waiting, or every 250ms during timed play, with `{"token":"…","ply":0}`.
 - When paired, replies include the opponent alias, start ID, side (white 0, black 1) and moves missing since the supplied ply. Both clients replay legal moves from that ID. Submit a move with the same token and current ply plus `"move":{"from":12,"to":28}` for e2–e4. The Swift Move type includes optional promotion, castling rook and en passant fields.
 - A move is accepted only at the current ply, on the sender's turn, and after validation by the shared engine. Old sequence numbers retrieve missed events without replaying a move twice. To leave, send `"leave":true`.
 - Names are unverified, non-unique and shared with the peer. A server can see network addresses, display names and game traffic. No chat, accounts, advertising, telemetry, database or persistent ratings. Do not log bodies or tokens. Use a trusted host and a pseudonym.

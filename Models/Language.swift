@@ -48,16 +48,6 @@ struct Language {
 }
 
 extension Kind {
-    var glyph: String {
-        switch self {
-        case .king: return "♚"
-        case .queen, .empress: return "♛"
-        case .rook, .chancellor: return "♜"
-        case .bishop, .archbishop: return "♝"
-        case .knight, .vanguard: return "♞"
-        case .pawn: return "♟"
-        }
-    }
     var emblem: String {
         switch self {
         case .vanguard: return "chevron.up.2"
