@@ -37,6 +37,7 @@ struct Language {
     func result(_ state: ResultState) -> String {
         switch state {
         case .playing: return ""
+        case .timeout(let winner): return side(winner) + self(" wins on time", " يفوز بالوقت")
         case .mate(let winner): return side(winner) + self(" wins · Checkmate", " يفوز • كش مات")
         case .stalemate: return self("Draw · Stalemate", "تعادل • خنق")
         case .repetition: return self("Draw · Threefold repetition", "تعادل • تكرار ثلاثي")

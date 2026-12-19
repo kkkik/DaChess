@@ -99,7 +99,7 @@ struct Record: Equatable, Codable {
 }
 
 enum ResultState: Equatable {
-    case playing, mate(Side), stalemate, repetition, fiftyMoves, insufficient
+    case playing, timeout(Side), mate(Side), stalemate, repetition, fiftyMoves, insufficient
 }
 
 func offset(_ square: Int, _ dx: Int, _ dy: Int) -> Int? {

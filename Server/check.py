@@ -29,3 +29,14 @@ assert send(token=white, leave=True)["ended"]
 assert send(token=black, ply=1)["ended"]
 send(token=black, leave=True)
 print("Matched, validated, replayed and disconnected two guests.")
+import time
+one = send(name="One", tempo={"seconds": 1, "increment": 0})["token"]
+other = send(name="Other", tempo={"seconds": 300, "increment": 0})
+assert "opponent" not in other
+two = send(name="Two", tempo={"seconds": 1, "increment": 0})
+assert two["opponent"] == "One" and two["clock"]["black"] == 1
+time.sleep(1.1)
+assert send(token=one)["clock"]["white"] == 0
+for token in (one, other["token"], two["token"]):
+    send(token=token, leave=True)
+print("Clock pairing and server timeout passed.")

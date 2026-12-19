@@ -2,7 +2,10 @@ import Foundation
 
 // One serial arbiter owns all state. No accounts, chat or persistent identifiers.
 final class Room {
-    var game = Match(position: Position(id: Int.random(in: Start.range)), practice: false, bot: false)
+    var game: Match
+    init(tempo: Tempo) {
+        game = Match(position: Position(id: Int.random(in: Start.range)), practice: false, bot: false, tempo: tempo)
+    }
     var moves: [Move] = []
     var closed = false
     var finished = false
@@ -20,10 +23,10 @@ final class Guest {
 }
 
 var guests = [String: Guest]()
-var waiting: Guest?
+var waiting: [Tempo: Guest] = [:]
 
 func remove(_ guest: Guest) {
-    if waiting === guest { waiting = nil }
+    waiting = waiting.filter { $0.value !== guest }
     if guest.room?.finished == false { guest.room?.closed = true }
     guests[guest.token] = nil
 }
@@ -38,18 +41,19 @@ func handle(_ request: WireRequest) -> WireReply {
     } else {
         guard let name = request.name, Alias.valid(name), guests.count < 512,
               request.move == nil, request.ply == 0 else { return WireReply(error: "invalid") }
+        let tempo = request.tempo ?? Tempo()
+        guard tempo.valid else { return WireReply(error: "clock") }
         player = Guest(name)
         guests[player.token] = player
-        if let peer = waiting {
-            waiting = nil
-            let room = Room()
+        if let peer = waiting.removeValue(forKey: tempo) {
+            let room = Room(tempo: tempo)
             peer.room = room
             player.room = room
             player.opponent = peer.name
             peer.opponent = player.name
             player.side = Bool.random() ? .white : .black
             peer.side = player.side.other
-        } else { waiting = player }
+        } else { waiting[tempo] = player }
     }
     player.seen = now
     if request.leave == true {
@@ -58,9 +62,13 @@ func handle(_ request: WireRequest) -> WireReply {
     }
     guard let room = player.room else { return WireReply(token: player.token) }
     guard (0...room.moves.count).contains(request.ply) else { return WireReply(error: "sequence") }
+    if !room.finished && !room.closed && room.game.clock?.expired(at: now) != nil {
+        room.game.pauseClock(at: now)
+        room.finished = true
+    }
     // Repeated submissions after a lost reply are idempotent.
-    if let move = request.move, request.ply == room.moves.count, !room.closed {
-        guard room.game.position.turn == player.side, room.game.play(move) else {
+    if let move = request.move, request.ply == room.moves.count, !room.closed, !room.finished {
+        guard room.game.position.turn == player.side, room.game.play(move, at: now) else {
             return WireReply(error: "illegal")
         }
         room.moves.append(move)
@@ -68,7 +76,7 @@ func handle(_ request: WireRequest) -> WireReply {
     }
     return WireReply(token: player.token, opponent: player.opponent, side: player.side,
                      start: room.game.position.id, moves: Array(room.moves.dropFirst(request.ply)),
-                     ended: room.closed)
+                     ended: room.closed, clock: room.game.clock?.snapshot())
 }
 
 while let line = readLine() {

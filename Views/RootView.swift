@@ -47,6 +47,8 @@ struct RootView: View {
     @Bindable var game: GameModel
     @State private var sheet: Sheet?
     @State private var confirm = false
+    @State private var intro = true
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.scenePhase) private var phase
     var l: Language { game.lang }
 
@@ -65,7 +67,7 @@ struct RootView: View {
                     Spacer()
                     Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.largeTitle)
                     Text(l("Pass to ", "مرّر الجهاز إلى ") + l.side(game.viewer)).font(.title.bold())
-                    Button(l("Show board", "اعرض الرقعة")) { game.pass = false }
+                    Button(l("Show board", "اعرض الرقعة")) { game.reveal() }
                         .buttonStyle(MainButton()).padding(24)
                     Spacer()
                 } else if game.match != nil {
@@ -75,10 +77,29 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: 950)
+            if intro {
+                OpeningScene(reduce: reduce)
+                    .transition(.opacity)
+                    .onTapGesture { intro = false }
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(reduce ? 300 : 1450))
+                        withAnimation(.easeOut(duration: 0.36)) { intro = false }
+                    }
+            }
             if phase != .active && game.match != nil {
                 Color(hex: game.theme.backdrop).ignoresSafeArea()
                 Image(systemName: "lock.fill").font(.largeTitle)
             }
+        }
+        .task(id: game.match?.position.ply) {
+            guard game.mode != .online, game.clock != nil else { return }
+            while !Task.isCancelled && game.result == .playing {
+                game.checkTime()
+                try? await Task.sleep(for: .milliseconds(75))
+            }
+        }
+        .onChange(of: game.result) { _, end in
+            if end != .playing { sheet = nil; confirm = false }
         }
         .sheet(item: $sheet) { item in
             NavigationStack {
@@ -109,28 +130,64 @@ struct RootView: View {
     private var backdrop: some View {
         ZStack {
             Color(hex: game.theme.backdrop)
-            RadialGradient(colors: [Color(hex: game.theme.accent).opacity(0.32), .clear],
+            RadialGradient(colors: [Color(hex: game.theme.accent).opacity(0.12), .clear],
                            center: .topLeading, startRadius: 1, endRadius: 430)
-            RadialGradient(colors: [Color(hex: game.theme.dark).opacity(0.65), .clear],
+            RadialGradient(colors: [Color(hex: game.theme.dark).opacity(0.23), .clear],
                            center: .bottomTrailing, startRadius: 2, endRadius: 480)
         }.ignoresSafeArea()
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             if game.match != nil && !game.waiting {
-                Button { confirm = true } label: { Image(systemName: "chevron.backward") }
-                    .accessibilityLabel(l("Leave", "مغادرة"))
+                Button { confirm = true } label: {
+                    Image(systemName: "chevron.backward").frame(width: 42, height: 42).frosted(21)
+                }.accessibilityLabel(l("Leave", "مغادرة"))
+                Spacer()
             }
-            Text("Dachess").font(.system(.title2, design: .rounded, weight: .black))
+            Text("Dachess").font(.system(size: 25, weight: .black, design: .rounded))
+                .tracking(-0.8)
             Spacer()
-            Button { game.setLanguage() } label: { Text(game.arabic ? "EN" : "ع").bold() }
-            Button { sheet = .themes } label: { Image(systemName: "paintpalette") }
-                .accessibilityLabel(l("Themes", "المظاهر"))
-            Button { sheet = .guide } label: { Image(systemName: "book") }
-                .accessibilityLabel(l("Guide", "الدليل"))
+            HStack(spacing: 0) {
+                Button { game.setLanguage() } label: {
+                    Text(game.arabic ? "EN" : "ع").font(.headline.bold()).frame(width: 44, height: 42)
+                }
+                if game.match == nil || game.pass {
+                    Button { sheet = .themes } label: {
+                        Image(systemName: "paintpalette.fill").frame(width: 44, height: 42)
+                    }.accessibilityLabel(l("Themes", "المظاهر"))
+                    Button { sheet = .guide } label: {
+                        Image(systemName: "book.fill").frame(width: 44, height: 42)
+                    }.accessibilityLabel(l("Guide", "الدليل"))
+                }
+            }.frosted(23)
         }
-        .font(.title3).buttonStyle(.plain).frame(minHeight: 44)
-        .padding(.horizontal, 20)
+        .buttonStyle(.plain).frame(minHeight: 44)
+        .padding(.horizontal, 16)
+    }
+}
+
+private struct OpeningScene: View {
+    let reduce: Bool
+    @State private var ready = false
+
+    var body: some View {
+        ZStack {
+            Color(hex: "040216").ignoresSafeArea()
+            VStack(spacing: 8) {
+                Image("Crystal").resizable().scaledToFit()
+                    .frame(maxWidth: 310, maxHeight: 310)
+                    .mask(RadialGradient(colors: [.black, .black, .clear], center: .center,
+                                         startRadius: 75, endRadius: 159))
+                    .scaleEffect(ready || reduce ? 1 : 0.78)
+                    .offset(y: ready || reduce ? 0 : 28)
+                Text("Dachess").font(.system(size: 46, weight: .black, design: .rounded))
+                    .tracking(-1.7)
+                Text("C H E S S   1 0 4 8").font(.caption.bold()).foregroundStyle(Color(hex: "B39CFF"))
+            }
+            .opacity(ready || reduce ? 1 : 0)
+            .onAppear { withAnimation(.spring(duration: 0.75, bounce: 0.13)) { ready = true } }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -10,10 +10,10 @@ struct Search {
     let elo: Int
     private let deadline: ContinuousClock.Instant
 
-    init(bot: Bot, elo: Int) {
+    init(bot: Bot, elo: Int, budget: Int = 2000) {
         self.bot = bot
         self.elo = min(2600, max(200, elo))
-        deadline = .now + .milliseconds(180 + self.elo / 2)
+        deadline = .now + .milliseconds(min(budget, 180 + self.elo / 2))
     }
 
     private var stopped: Bool { Task.isCancelled || ContinuousClock.now >= deadline }

@@ -32,8 +32,12 @@ struct ThemeStudio: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 86))], spacing: 14) {
                     ForEach(Palette.presets) { preset in
                         Button {
-                            draft = preset
-                            game.setTheme(preset)
+                            var chosen = preset
+                            chosen.pieces = draft.pieces
+                            chosen.ivory = draft.ivory
+                            chosen.obsidian = draft.obsidian
+                            draft = chosen
+                            game.setTheme(chosen)
                         } label: {
                             VStack {
                                 swatch(preset)
@@ -42,6 +46,31 @@ struct ThemeStudio: View {
                         }.buttonStyle(.plain)
                     }
                 }
+            }
+            Section(l("Pieces", "القطع")) {
+                HStack(spacing: 0) {
+                    ForEach(0..<6, id: \.self) { i in
+                        let kind: Kind = [.king, .queen, .bishop, .knight, .rook, .pawn][i]
+                        Chessman(kind: kind, side: i.isMultiple(of: 2) ? .white : .black, theme: draft, size: 40)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Color(hex: i.isMultiple(of: 2) ? draft.dark : draft.light))
+                    }
+                }.clipShape(RoundedRectangle(cornerRadius: 10))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 85))], spacing: 10) {
+                    ForEach(Finish.allCases, id: \.self) { finish in
+                        Button {
+                            draft.pieces = finish
+                            draft.ivory = nil
+                            draft.obsidian = nil
+                            game.setTheme(draft)
+                        } label: {
+                            sample(finish)
+                        }.buttonStyle(.plain)
+                    }
+                }
+                editor(l("White pieces", "قطع الأبيض"), pieceTint(.white))
+                editor(l("Black pieces", "قطع الأسود"), pieceTint(.black))
+                Button(l("Save piece colors", "حفظ ألوان القطع")) { game.setTheme(draft) }.disabled(!draft.valid)
             }
             Section(l("Custom theme", "مظهر مخصص")) {
                 swatch(draft)
@@ -84,6 +113,31 @@ struct ThemeStudio: View {
         .alert(l("Cannot read or write this theme.", "تعذّرت قراءة أو كتابة المظهر."), isPresented: $failed) {
             Button(l("OK", "حسنًا")) {}
         }
+    }
+
+    private func pieceTint(_ side: Side) -> Binding<String> {
+        Binding(get: {
+            let pair = (draft.pieces ?? .porcelain).colors
+            return side == .white ? draft.ivory ?? pair.0 : draft.obsidian ?? pair.1
+        }, set: { value in
+            if side == .white { draft.ivory = value } else { draft.obsidian = value }
+        })
+    }
+
+    private func sample(_ finish: Finish) -> some View {
+        var p = draft
+        p.pieces = finish
+        p.ivory = nil
+        p.obsidian = nil
+        return VStack(spacing: 3) {
+            HStack(spacing: -8) {
+                Chessman(kind: .knight, side: .white, theme: p, size: 40)
+                Chessman(kind: .knight, side: .black, theme: p, size: 40)
+            }
+            Text(finish.title(l)).font(.caption)
+        }.frame(maxWidth: .infinity).padding(.vertical, 8)
+            .background(.white.opacity((draft.pieces ?? .porcelain) == finish ? 0.22 : 0.05),
+                        in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func swatch(_ p: Palette) -> some View {

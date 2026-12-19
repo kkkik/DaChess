@@ -16,7 +16,7 @@ struct BoardView: View {
     @State private var translation: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduce
     var cell: CGFloat { size / 8 }
-    var flipped: Bool { game.viewer == .black }
+    var flipped: Bool { game.boardSide == .black }
     var l: Language { game.lang }
     var accent: Color { Color(hex: game.theme.accent) }
 
@@ -71,10 +71,14 @@ struct BoardView: View {
             }
             ForEach(items) { item in
                 token(item)
+                    .scaleEffect(dragging == item.square ? 1.22 : (game.selected == item.square ? 1.08 : 1))
+                    .shadow(color: .black.opacity(dragging == item.square ? 0.38 : 0), radius: 8, y: 6)
+                    .animation(reduce ? nil : .spring(duration: 0.22, bounce: 0.32), value: game.selected)
+                    .transition(reduce ? .opacity : .scale(scale: 0.38).combined(with: .opacity))
                     .position(point(item.square))
                     .offset(dragging == item.square ? translation : .zero)
                     .zIndex(dragging == item.square ? 2 : 1)
-                    .animation(reduce || dragging != nil ? nil : .spring(duration: 0.34), value: item.square)
+                    .animation(reduce || dragging != nil ? nil : .spring(duration: 0.30, bounce: 0.13), value: item.square)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             ForEach(game.dissolved.filter { visible.contains($0) }, id: \.self) { s in
@@ -82,8 +86,8 @@ struct BoardView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.35)))
+        .animation(reduce ? nil : .easeOut(duration: 0.2), value: p.ply)
+        .clipped()
         .shadow(color: .black.opacity(0.24), radius: 20, y: 12)
         .environment(\.layoutDirection, .leftToRight)
         .contentShape(Rectangle())
@@ -135,9 +139,10 @@ struct BoardView: View {
                 Color.black
                 Image(systemName: "circle.dotted").foregroundStyle(.gray)
             } else {
-                if last && !p.rules.fog { Color.yellow.opacity(0.32) }
+                if last && !p.rules.fog { Color(hex: "F5FF56").opacity(0.52) }
+                if game.selected == s { Color.yellow.opacity(0.33) }
                 if check { Color.red.opacity(0.7) }
-                if game.selected == s { Rectangle().strokeBorder(accent, lineWidth: 4) }
+
                 if p.visits[s] > 0 {
                     Crack().stroke(.black.opacity(0.6), lineWidth: 1)
                     if p.visits[s] == 2 {
@@ -170,9 +175,6 @@ struct BoardView: View {
 
     private func token(_ item: Occupant) -> some View {
         let piece = item.piece
-        let white = piece.side == .white
-        let ink = white ? Color.white : Color(white: 0.07)
-        let outline = white ? Color.black : Color.white
         let rebelling = piece.refusing && game.selected == item.square
         return ZStack {
             if p.rules.rebels {
@@ -180,13 +182,16 @@ struct BoardView: View {
                     .stroke(piece.loyalty > 40 ? Color.green.opacity(0.8) : Color.red, lineWidth: 2)
                     .rotationEffect(.degrees(-90))
             }
-            Text(verbatim: piece.kind.glyph + "\u{FE0E}")
-                .font(.system(size: cell * 0.79))
-                .foregroundStyle(ink)
-                .shadow(color: outline, radius: 0.7)
-                .shadow(color: outline, radius: 0.7)
-                .shadow(color: .black.opacity(0.26), radius: 1, y: 2)
+            Chessman(kind: piece.kind, side: piece.side, theme: game.theme, size: cell * 0.97)
+                .id(piece.kind)
+                .transition(.scale.combined(with: .opacity))
                 .opacity(piece.tired ? 0.62 : 1)
+            if piece.kind == .king && game.result != .playing {
+                if case .mate(let winner) = game.result {
+                    badge(winner == piece.side ? "crown.fill" : "flag.fill", winner == piece.side ? .yellow : .red)
+                        .offset(x: -cell * 0.32, y: -cell * 0.31)
+                }
+            }
             if piece.fused || [.vanguard, .archbishop, .chancellor, .empress].contains(piece.kind) {
                 badge(piece.kind.emblem, accent).offset(x: -cell * 0.31, y: cell * 0.29)
             }

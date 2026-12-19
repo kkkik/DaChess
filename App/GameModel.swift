@@ -24,6 +24,23 @@ struct LocalData: Codable {
 #endif
 @MainActor
 final class GameModel {
+    var tempo = Tempo()
+    var remoteClock: DuelClock?
+    var clock: DuelClock? { mode == .online ? remoteClock : match?.clock }
+    var rotated = false
+    var boardSide: Side {
+        let fixed = mode == .local && clock != nil && !privateBoard
+        let bottom: Side = fixed ? .white : viewer
+        return rotated ? bottom.other : bottom
+    }
+    private var privateBoard: Bool {
+        guard let rules = match?.position.rules else { return false }
+        return rules.fog || rules.ghosts
+    }
+    var handoff: Bool { mode == .local && (clock == nil || privateBoard) }
+    var avatar = min(15, max(0, UserDefaults.standard.object(forKey: "avatar") as? Int ?? 14)) {
+        didSet { UserDefaults.standard.set(avatar, forKey: "avatar") }
+    }
     var mode = Mode.bot
     var startMode = StartMode.random
     var number = "518"
@@ -65,7 +82,32 @@ final class GameModel {
            let state = try? JSONDecoder().decode(LocalData.self, from: data) {
             local = state
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if let scene = ProcessInfo.processInfo.environment["DACHESS_PREVIEW"] {
+            preview(scene)
+        }
+        #endif
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func preview(_ scene: String) {
+        local = LocalData()
+        name = "Nova"
+        arabic = scene.hasSuffix("-ar")
+        bot = Bot.roster.last!
+        strength = bot.elo
+        tempo = Tempo(seconds: 300)
+        if scene.hasPrefix("board") {
+            var demo = Match(position: Position(id: 518), practice: false, bot: true, tempo: tempo)
+            for (a,b) in [(12,28), (52,36), (6,21), (57,42), (5,33), (48,40), (33,42), (51,42)] {
+                let move = Move(from: a, to: b)
+                if demo.play(move) { last = move }
+            }
+            match = demo
+            refresh()
+        }
+    }
+    #endif
 
     var id: Int? {
         guard let value = Int(number), Start.range.contains(value) else { return nil }
@@ -73,7 +115,7 @@ final class GameModel {
     }
 
     var ready: Bool {
-        guard Alias.valid(name), mode != .bot || (200...2600).contains(strength) else { return false }
+        guard tempo.valid, Alias.valid(name), mode != .bot || (200...2600).contains(strength) else { return false }
         if mode == .online { return OnlineClient.endpoint(server) != nil }
         return startMode != .number || id != nil
     }
@@ -110,7 +152,7 @@ final class GameModel {
         case .number: start = id!
         }
         match = Match(position: Position(id: start, rules: rules),
-                      practice: mode == .local && practice, bot: mode == .bot)
+                      practice: mode == .local && practice, bot: mode == .bot, tempo: tempo)
         refresh()
         save()
     }
@@ -125,9 +167,10 @@ final class GameModel {
         delta = saved.delta
         rules = saved.match.position.rules
         practice = saved.match.practice
-        pass = mode == .local
+        tempo = match?.clock?.tempo ?? Tempo()
+        pass = handoff
         refresh()
-        if result != .playing { pass = false }
+        if result != .playing { pass = false; save() }
         think()
     }
 
@@ -136,12 +179,43 @@ final class GameModel {
         if mode == .bot && result != .playing && delta == nil {
             let before = local.rating.elo
             var score = 0.5
-            if case .mate(let side) = result { score = side == .white ? 1 : 0 }
+            switch result {
+            case .mate(let winner), .timeout(let winner): score = winner == .white ? 1 : 0
+            default: break
+            }
             local.rating.update(against: strength, score: score)
             delta = local.rating.elo - before
         }
         local.game = SavedGame(match: match, bot: bot, strength: strength, delta: delta)
         UserDefaults.standard.set(try? JSONEncoder().encode(local), forKey: "local.v1")
+    }
+
+    func reveal() {
+        pass = false
+        match?.resumeClock()
+        save()
+    }
+
+    func checkTime() {
+        guard mode != .online, result == .playing, let loser = clock?.expired() else { return }
+        worker?.cancel()
+        busy = false
+        pass = false
+        promotions = []
+        selected = nil
+        ghostMode = false
+        match?.pauseClock()
+        result = .timeout(loser.other)
+        save()
+        feedback()
+    }
+
+    func rematch() {
+        guard let id = match?.position.id, mode != .online else { return }
+        home()
+        startMode = .number
+        number = String(id)
+        begin()
     }
 
     func home() {
@@ -155,6 +229,8 @@ final class GameModel {
     }
 
     private func resetUI() {
+        rotated = false
+        remoteClock = nil
         pass = false
         busy = false
         waiting = false
@@ -201,6 +277,7 @@ final class GameModel {
     }
 
     func tap(_ square: Int) {
+        checkTime()
         guard interactive, let p = match?.position else { return }
         let actions = targets.filter { $0.target == square }
         if let from = selected, let piece = p.board[from] {
@@ -228,6 +305,7 @@ final class GameModel {
     }
 
     func submit(_ move: Move) {
+        checkTime()
         guard interactive, legal.contains(move) else { return }
         selected = nil
         promotions = []
@@ -248,7 +326,8 @@ final class GameModel {
         ghostMode = false
         last = move
         refresh()
-        pass = mode == .local && result == .playing
+        pass = handoff && result == .playing
+        if pass { match?.pauseClock() }
         save()
         feedback()
         return true
@@ -265,14 +344,18 @@ final class GameModel {
               position.turn == .black else { return }
         busy = true
         let engine = bot, elo = strength
+        let budget = max(35, min(2000, Int((clock?.left(.black) ?? 300) * 22)))
+        let delay = min(320, budget / 3)
         worker = Task {
             let work = Task.detached(priority: .userInitiated) {
-                Search(bot: engine, elo: elo).choose(position)
+                Search(bot: engine, elo: elo, budget: budget).choose(position)
             }
             let choice = await withTaskCancellationHandler(operation: { await work.value },
                                                            onCancel: { work.cancel() })
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .milliseconds(delay))
             guard !Task.isCancelled, let choice else { return }
+            checkTime()
+            guard result == .playing else { return }
             if let ghost = choice.ghost { _ = match?.place(ghost) }
             busy = false
             apply(choice.move)
@@ -287,7 +370,7 @@ final class GameModel {
             var failures = 0
             while !Task.isCancelled {
                 let request = WireRequest(name: token == nil ? name : nil, token: token,
-                                          ply: match?.position.ply ?? 0, move: pending)
+                                          ply: match?.position.ply ?? 0, move: pending, tempo: tempo)
                 do {
                     let reply = try await client.send(request)
                     if Task.isCancelled { return }
@@ -314,6 +397,18 @@ final class GameModel {
                     for move in reply.moves {
                         guard apply(move) else { throw URLError(.badServerResponse) }
                     }
+                    if let position = match?.position, tempo.seconds > 0 {
+                        guard var snapshot = reply.clock, snapshot.tempo == tempo,
+                              snapshot.white.isFinite, snapshot.black.isFinite,
+                              (0...999999).contains(snapshot.white), (0...999999).contains(snapshot.black)
+                        else { throw URLError(.badServerResponse) }
+                        if let loser = snapshot.expired() {
+                            result = .timeout(loser.other)
+                            promotions = []
+                            selected = nil
+                        } else if result == .playing { snapshot.start(position.turn) }
+                        remoteClock = snapshot
+                    }
                     if request.move != nil { pending = nil; busy = false }
                     if result != .playing { return }
                     failures = 0
@@ -327,7 +422,11 @@ final class GameModel {
                         return
                     }
                 }
-                try? await Task.sleep(for: .milliseconds(950))
+                let steps = match == nil || tempo.seconds == 0 ? 19 : 5
+                for _ in 0..<steps {
+                    if Task.isCancelled || (pending != nil && failures == 0) { break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
             }
         }
     }
