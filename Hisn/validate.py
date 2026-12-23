@@ -52,7 +52,7 @@ def replay():
         with path.open(encoding="utf-8") as stream:
             while game := chess.pgn.read_game(stream):
                 assert not game.errors
-                home = ("Hisn 2.0", "Hisn 3.0")
+                home = ("Hisn 2.0", "Hisn 3.0", "Hisn 4.0")
                 is_white = game.headers["White"].startswith(home)
                 assert game.headers["White" if is_white else "Black"].startswith(home)
                 assert is_white == (int(game.headers["Round"]) % 2 == 1)
@@ -62,7 +62,7 @@ def replay():
                     assert node.move in board.legal_moves
                     if node.emt() is None:
                         opening.append(node.move.uci())
-                    elif path.name.startswith("fusion"):
+                    elif path.name.startswith(("fusion", "v4")):
                         assert node.clock() is not None and node.clock() >= 0
                     if "Hisn fusion" in node.comment:
                         assert board.turn == is_white

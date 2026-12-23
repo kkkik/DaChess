@@ -41,6 +41,7 @@ DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 
 
 def executable():
+    """The pinned stable release stays separate for reproducible reference games."""
     if os.getenv("HISN_STOCKFISH"):
         return os.environ["HISN_STOCKFISH"]
     local = ROOT / "bin" / ("stockfish.exe" if os.name == "nt" else "stockfish")
@@ -49,6 +50,13 @@ def executable():
     return shutil.which("stockfish") or (
         "/usr/games/stockfish" if Path("/usr/games/stockfish").is_file() else None
     )
+
+
+def search_executable():
+    if os.getenv("HISN_STOCKFISH"):
+        return os.environ["HISN_STOCKFISH"]
+    dev = ROOT / "bin" / ("stockfish-dev.exe" if os.name == "nt" else "stockfish-dev")
+    return str(dev) if dev.is_file() else executable()
 
 
 def position(tokens):
@@ -149,8 +157,10 @@ class Hisn:
         self.worker = None
         self.board = chess.Board()
         self.error = ""
-        path = None if solo else executable()
-        if path:
+        path = None if solo else search_executable()
+        fallback = executable() if not solo else None
+        paths = list(dict.fromkeys(p for p in [path, fallback] if p))
+        for path in paths:
             try:
                 self.sf = chess.engine.SimpleEngine.popen_uci(path)
                 self.sf.configure(
@@ -165,6 +175,7 @@ class Hisn:
                 if self.tb and "SyzygyPath" in self.sf.options:
                     self.sf.configure({"SyzygyPath": str(tables.DIRECTORY)})
                 self.sf.ping()
+                break
             except (OSError, chess.engine.EngineError, TimeoutError) as exc:
                 self.error = str(exc)
                 if self.sf:
@@ -175,17 +186,18 @@ class Hisn:
 
     def name(self):
         if not self.sf:
-            return "Hisn 3.0 Solo"
+            return "Hisn 4.0 Solo"
         names = [self.sf.id["name"]]
         if self.panel.ready:
             names.extend(helper.id["name"] for helper in self.panel.others)
-        return "Hisn 3.0 + " + " + ".join(names)
+        return "Hisn 4.0 + " + " + ".join(names)
 
     def prepare_reply(self, board, seconds):
         """Use a bounded share of the human's turn to warm Stockfish's hash."""
         self.cancel_reply()
         if self.sf and not board.is_game_over(claim_draw=True):
             try:
+                self.panel.route(seconds >= 0.25)
                 self.background = self.sf.analysis(
                     board.copy(),
                     chess.engine.Limit(time=min(seconds, 30)),
@@ -263,7 +275,11 @@ class Hisn:
                     emit(f"info tbhits 1 pv {moves[0].uci()}")
                     return moves[0]
             # Spend no speculative proof time on very fast backend searches.
-            if not limit.nodes and budget >= (0.3 if self.sf else 0.08):
+            if (
+                not limit.nodes
+                and budget >= (0.3 if self.sf else 0.08)
+                and (not self.sf or limit.time is not None or limit.depth or limit.mate)
+            ):
                 seconds = min(0.025, 0.025 * budget)
                 proof = Search(self.stop, seconds)
                 line = proof.solve(board, moves, min(5, limit.depth or 5))
@@ -275,6 +291,7 @@ class Hisn:
                     )
                     return line[0]
         if self.sf and not self.stop.is_set():
+            use_panel = self.panel.route(fusion.eligible(limit, roots, len(moves)))
             if limit is not None:
                 elapsed = monotonic() - start
                 if limit.time is not None:
@@ -283,7 +300,7 @@ class Hisn:
                 if getattr(limit, field) is not None:
                     setattr(limit, field, max(0.001, getattr(limit, field) - elapsed))
             try:
-                if limit is not None and roots is None and self.panel.ready:
+                if use_panel:
                     best = fusion.search(
                         self, board, moves, limit, clock(limit, board.turn), emit, info_line
                     )
@@ -292,10 +309,14 @@ class Hisn:
                         self.analysis = active
                         if self.stop.is_set():
                             active.stop()
-                        for info in active:
-                            if "depth" in info or "score" in info:
-                                emit(info_line(info, board.turn))
+                        fast = limit is not None and clock(limit, board.turn) < 0.5
+                        if not fast:
+                            for info in active:
+                                if "depth" in info or "score" in info:
+                                    emit(info_line(info, board.turn))
                         best = active.wait().move
+                        if fast:
+                            emit(info_line(active.info, board.turn))
                 if best in moves:
                     return best
             except (chess.engine.EngineError, TimeoutError, OSError) as exc:

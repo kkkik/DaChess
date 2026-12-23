@@ -8,7 +8,7 @@ from pathlib import Path
 @lru_cache(maxsize=1)
 def entries():
     combined = {}
-    for filename in ("repertoire.json", "lessons.json", "review.json"):
+    for filename in ("repertoire.json", "trio.json", "lessons.json", "review.json"):
         try:
             data = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
             if isinstance(data["entries"], dict):

@@ -1,5 +1,6 @@
 """Serve one private game board on loopback. No external services or assets."""
 
+import datetime
 import json
 import secrets
 import webbrowser
@@ -7,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import chess
 import chess.engine
+import chess.pgn
 
 from hisn import ROOT, Hisn, position
 
@@ -20,7 +22,29 @@ def state(engine, request):
     if seconds not in (1, 5, 15, 30, 60):
         raise ValueError("Invalid time")
     engine.cancel_reply()
-    info = {"tables": bool(engine.tb)}
+    multi = request.get("fusion", True)
+    human = request.get("human", "w")
+    if type(multi) is not bool or human not in ("w", "b"):
+        raise ValueError("Invalid game settings")
+    if engine.sf and engine.panel.enabled != multi:
+        engine.panel.configure("Fusion", str(multi))
+    info = {
+        "tables": bool(engine.tb),
+        "can_fuse": bool(engine.sf and len(engine.panel.others) == 2 and engine.panel.threads >= 3),
+        "threads": engine.panel.threads,
+    }
+    if request.get("export") is True:
+        game = chess.pgn.Game.from_board(b)
+        name = engine.name()
+        game.headers.update(
+            Event="Hisn local game",
+            Site="Local",
+            Date=datetime.date.today().strftime("%Y.%m.%d"),
+            White="Player" if human == "w" else name,
+            Black=name if human == "w" else "Player",
+            Result=b.result(claim_draw=True),
+        )
+        return {"pgn": str(game) + "\n"}
     if request.get("think") and not b.is_game_over(claim_draw=True):
 
         def report(line):
@@ -42,6 +66,8 @@ def state(engine, request):
                 info["source"] = "مات إجباري"
 
         move = engine.choose(b, chess.engine.Limit(time=seconds), None, report)
+        if "source" not in info and engine.sf:
+            info["source"] = "بحث رئيسي"
         b.push(move)
         if request.get("prepare") is True:
             engine.prepare_reply(b, seconds)

@@ -1,12 +1,14 @@
-# ♜ حِصن | Hisn 3.0
+# ♜ حِصن | Hisn 4.0
 
-محرك شطرنج تقليدي مع رقعة عربية محلية. يدمج **Stockfish 19** و**PlentyChess 8.0.0** و**Reckless 0.9.0**. تظهر اقتراحات المحركات على الرقعة عند التحليل الثلاثي وتُميّز النقلة المختارة باللون الذهبي. هذا المجلد مستقل عن تطبيق DaChess على iOS.
+محرك شطرنج مجاني مفتوح المصدر مع رقعة عربية محلية وواجهة UCI. يجمع بين **Stockfish dev** و**PlentyChess 8.0.0** و**Reckless 0.9.0** لتحضير الافتتاحيات ومقارنة النقلات. يعتمد البحث الأساسي على Stockfish. هذا المجلد مستقل عن تطبيق DaChess على iOS.
 
-**فاز حِصن بكش مات في النقلة `60.Rc8#`** في [المباراة السابعة من مجموعة الغامبيت](highlights/Hisn-vs-Stockfish19.pgn). كانت الافتتاحية اللاتفية المحددة مسبقًا تمنح الأبيض أفضلية. فاز الأبيض أيضًا عند عكس الألوان. إجمالي النسخة الثلاثية أمام Stockfish 19 هو فوز واحد و٢٧ تعادلًا و٨ خسارات. لم يثبت تفوّق الدمج في القوة الإجمالية.
+**٤ انتصارات بكش مات، ٢٨ تعادلًا، ٤ خسارات** أمام Stockfish 19 في ٣٦ مباراة سريعة. حصد كل طرف ١٨ نقطة. تعادل الطرفان في المباراتين من وضع البداية. العينة صغيرة ومعظم المباريات بدأت من افتتاحيات محددة، فلا تثبت تفوّقًا عامًا. [شاهد الانتصارات الأربعة بصيغة PGN](highlights/Hisn-4-wins.pgn).
 
-## تشغيل الرقعة على الكمبيوتر
+## التشغيل على الكمبيوتر
 
-تحتاج Python 3.10 أو أحدث، وGit، واتصالًا بالإنترنت عند التثبيت الأول. على Linux أو macOS نفّذ الأوامر التالية.
+نزّل [ملف المشروع المضغوط](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip) وفكّه، ثم افتح الطرفية داخل مجلد `Hisn`. استخدم Python 3.10 أو أحدث مع اتصال بالإنترنت عند التشغيل الأول. نفّذ `python3 start.py` على Linux أو macOS، أو `py -3 start.py` على Windows.
+
+للتنزيل باستخدام Git على Linux أو macOS يمكنك تشغيل الأوامر التالية.
 
 ```sh
 git clone --depth 1 --branch hisn-engine https://github.com/kkkik/DaChess.git DaChess-Hisn
@@ -24,31 +26,38 @@ py -3 start.py
 
 يُنشئ أمر التشغيل بيئة Python محلية وينزّل المحركات المتوافقة وجداول النهايات، ثم يفتح الرقعة في المتصفح. إذا لم تُفتح تلقائيًا، افتح العنوان المحلي الظاهر في الطرفية. للتشغيل لاحقًا كرّر الأمر الأخير فقط. اضغط Ctrl+C لإيقاف الخادم.
 
-- تأكد من ظهور **أسماء المحركات الثلاثة** أعلى الرقعة. يحتاج الدمج إلى ثلاثة خيوط معالجة على الأقل. ظهور Stockfish وحده يعني أن المساعدين غير نشطين. وضع Solo مستقل وأضعف بكثير.
+- اختر **ثلاثي** لمقارنة اقتراحات المحركات، أو **كامل المعالجة** لتخصيص جميع خيوط البحث للمحرك الأساسي. يحتاج الدمج إلى ثلاثة خيوط معالجة على الأقل. ظهور Stockfish وحده يعني أن المساعدين غير نشطين. وضع Solo مستقل وأضعف بكثير.
 - لأطول وقت تفكير متاح اختر **دقيقة لكل نقلة** وفعّل التحليل أثناء دورك. قد يرفع ذلك استهلاك الطاقة. اختر لونك ثم اضغط **مباراة جديدة**.
-- اضغط القطعة ثم المربّع المطلوب. للتبييت حرّك الملك مربعين. تظهر خيارات الترقية عند وصول البيدق إلى الصف الأخير. تحديث الصفحة ينهي المباراة الحالية.
+- اضغط القطعة ثم المربّع المطلوب. للتبييت حرّك الملك مربعين. تظهر خيارات الترقية عند وصول البيدق إلى الصف الأخير. اضغط **حفظ المباراة PGN** قبل تحديث الصفحة أو بدء مباراة جديدة.
 - جرى اختبار التثبيت واللعب على Linux x86-64. تتوفر تنزيلات للمنصات المدعومة في [ملف الإصدارات](engines.json). إذا غاب ملف مناسب لجهازك، يمكن ربط محرك UCI محلي بالمسارات أدناه.
 
-## What was measured
+تحتفظ أداة التثبيت بنسخة Stockfish 19 المستقرة وتحاول إضافة نسخة التطوير التجريبية `2f24354c`. قد تنتهي صلاحية رابط نسخة التطوير. في هذه الحالة تعتمد الرقعة على النسخة المستقرة. راجع اسم المحرك الظاهر على الرقعة لمعرفة النسخة المستخدمة.
 
-Every pair swapped colors from the same opening. Each side received the same time, total search threads, 96 MiB of hash and local 3–4 piece Syzygy tables. Hisn could use its own precomputed book. The other player ran the official Stockfish 19 binary at full skill. No background thinking on the opposing turn. The clock includes communication overhead. The tests ran on shared CPU hardware and some games ran concurrently.
+## نتائج الاختبار أمام Stockfish 19
 
-| PGN record | Seconds + increment | Threads per side | Hisn wins | Draws | Losses |
+بدأت كل مواجهة من الوضع نفسه مرتين مع تبديل الألوان. أعطينا الطرفين الوقت نفسه، وذاكرة بحث ٩٦ ميبيبايت لكل طرف، وجداول Syzygy للنهايات ذات ٣ أو ٤ قطع. استخدم حِصن وحده كتاب افتتاحيات مُعدًّا مسبقًا. استخدم Stockfish 19 إعدادات القوة الكاملة. تعطّل التفكير أثناء دور المنافس في الاختبار، واحتسبت الساعة وقت الاتصال بالمحرك. جرت بعض المباريات بالتوازي على جهاز مشترك.
+
+| سجل المباريات | الثواني + الزيادة لكل نقلة | خيوط لكل طرف | فوز حِصن | تعادل | خسارة حِصن |
 |---|---|---:|---:|---:|---:|
-| [Six openings](benchmarks/fusion.pgn) | 6 + 0.08 | 3 | 0 | 7 | 5 |
-| [Second set, including the initial position](benchmarks/fusion-extra.pgn) | 6 + 0.08 | 3 | 0 | 12 | 0 |
-| [Gambits](benchmarks/fusion-gambits.pgn) | 4 + 0.06 | 4 | 1 | 8 | 3 |
-| **Total** | | | **1** | **27** | **8** |
+| [المجموعة الأولى](benchmarks/v4-main.pgn) | 6 + 0.08 | 3 | 3 | 7 | 2 |
+| [الثانية وتشمل وضع البداية](benchmarks/v4-extra.pgn) | 6 + 0.08 | 3 | 0 | 11 | 1 |
+| [الغامبيت](benchmarks/v4-gambits.pgn) | 4 + 0.06 | 4 | 1 | 10 | 1 |
+| **المجموع** | | | **4** | **28** | **4** |
 
-The win started after **1.e4 e5 2.Nf3 f5 3.Nxe5 Qf6**. A separate Stockfish 19 check at two million nodes gave White +1.70 pawns. Hisn won as White in round 7. Stockfish won as White in round 8. The winning game contains 25 three-engine reports and no replacement of Stockfish's first choice by a challenger. Across all 36 games, 38 head-to-head comparisons changed two moves. Nothing in this sample establishes an Elo gain, a guaranteed win, or a result against a human grandmaster.
+فاز حِصن بالأسود في غامبيت الملك بالنقلة `70...Qb3#` وبالأبيض في دفاع بنوني بالنقلة `55.Qf7#`. تعادل في مباراة بنوني عند عكس الألوان. في ثلاث من الافتتاحيات الأربع التي فاز بها، فاز المنافس باللون نفسه عند تبديل الطرفين.
 
-### How it works
+سجّل الإصدار ٣ فوزًا واحدًا و٢٧ تعادلًا و٨ خسارات في [المجموعة الأولى](benchmarks/fusion.pgn) و[الثانية](benchmarks/fusion-extra.pgn) و[الغامبيت](benchmarks/fusion-gambits.pgn) مجتمعة. في الاختبار الجديد تغيّرت نسخة البحث وطريقة توزيع المعالجة وكتاب الافتتاحيات معًا، لذلك لا يمكن تحديد أثر كل تغيير بمفرده.
 
-1. Hisn generates shortest-mate tables for king and queen or rook against a bare king. Optional Syzygy tables cover three and four pieces. Where safe, Hisn filters for the best outcome and prefers the shortest distance to the next pawn move, capture or mate in won positions.
-2. For fast timed play, 132 opening positions were searched offline with Stockfish 19 using roughly 1.5 million nodes per position. A separate review tool can verify alternatives from lost games. A bounded checking search can prove short mates.
-3. For eligible timed requests with an estimated budget of at least 65 ms, the engines search concurrently. Votes are recorded in Stockfish, PlentyChess, Reckless order. If both helpers propose the same alternative, the anchor reports no forced win, and enough time remains, Stockfish rechecks the two candidates. Otherwise its main move stands. With fixed move time, 76% is allocated to the first search, leaving room for this check. A move can return early.
-4. Default limits are up to eight CPU threads and 256 MiB total hash. Each helper gets about a quarter, at least one thread each, and the anchor gets the remainder. Splitting scarce resources can weaken the main search. Exact node, depth, mate, restricted-move and infinite analysis requests bypass the vote. The optional human-turn analysis warms the anchor's search cache for at most 30 seconds.
-5. If the helpers are missing or disabled, Stockfish searches alone. If Stockfish is unavailable, Solo uses its own iterative deepening, principal variation search, quiescence, cached evaluations, positional scoring and move ordering.
+## كيف يختار النقلة
+
+1. في مباريات الساعة، ومنها الاختبار المنشور، تتولى نسخة Stockfish التطويرية البحث بكل الخيوط المتاحة. عمل المساعدان في التحضير المسبق فقط. يُفعّل هذا المسار أيضًا عند طلب نقلات سريعة جدًا أو عند تحديد العمق أو عدد العقد أو النقلات المسموح بها.
+2. يحتوي [الكتاب الأساسي](repertoire.json) على ١٣٢ وضعية. أضاف [التحليل الثلاثي](trio.json) ١٠١ وضعية تشمل مع الكتاب الأساسي ردودًا على جميع النقلات الأولى العشرين. بحث المحرك الرئيسي ١٫٥ مليون عقدة لكل وضعية جديدة وكل مساعد ٣٥٠ ألفًا. عند اتفاق المساعدين على بديل، أعاد المحرك الرئيسي المقارنة بميزانية ٢٫٤ مليون عقدة. يقتصر الكتاب عادة على النقلات ذات الميزانية المقدرة بثانية أو أقل.
+3. في وضع **ثلاثي**، عند تخصيص ربع ثانية على الأقل للنقلة وتوفّر ٣ خيوط أو أكثر، تبدأ المحركات معًا. إذا اقترح المساعدان النقلة البديلة نفسها وبقي وقت كافٍ، يقارن المحرك الرئيسي بين النقلتين. تبقى الأولوية لكش مات مؤكد. عند استخدام ٨ خيوط، يأخذ المحرك الرئيسي ٦ ويحصل كل مساعد على خيط واحد.
+4. يستخدم حِصن جداول خاصة بكش مات الملك بالوزير أو الرخ، وجداول Syzygy للنهايات، وبحثًا قصيرًا في سلاسل الكش. إذا تعذّر تشغيل Stockfish يستخدم وضع Solo بحثًا مستقلًا محدود القوة.
+
+## Build the search backend
+
+On Linux x86-64 with GNU Make and a recent GCC toolchain, run `python3 build_backend.py` to build the [pinned Stockfish source](https://github.com/official-stockfish/Stockfish/tree/2f24354ca86b97ebfad8914584080d611c80e1c5). The script verifies the source and NNUE network digests, builds for the local CPU and checks UCI startup. It refuses to overwrite an existing binary. Use `--out` for a different destination or `--archive` and `--network` for local inputs. The benchmark used the official development binary. To retry its download after setup use `python install.py --dev` in the virtual environment.
 
 ## Command line and UCI
 
@@ -71,13 +80,13 @@ To supply existing binaries, set `HISN_STOCKFISH`, `HISN_PLENTYCHESS` and `HISN_
 python -m unittest discover -s tests -v
 python validate.py
 python clock_match.py --workers 2 --out first.pgn
-python clock_match.py --extra --out second.pgn
-python clock_match.py --gambits --threads 4 --seconds 4 --inc 0.06 --out third.pgn
+python clock_match.py --extra --workers 1 --out second.pgn
+python clock_match.py --gambits --workers 1 --threads 4 --seconds 4 --inc 0.06 --out third.pgn
 ```
 
 Use fresh output names. Clock matches vary by scheduling and hardware. The validation script replays the recorded moves, verifies results, checks paired openings and verifies the recorded fusion choices. Draws are claimed as soon as available. Games still open after 500 plies count as unfinished.
 
-For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 3.0"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
+With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 4.0"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
 
 ### Earlier single-engine experiments
 
@@ -89,6 +98,7 @@ In the [300-position endgame audit](benchmarks/endgames.csv), every tested confi
 
 Hisn code in this directory uses [GPL-3.0-or-later](LICENSE). It uses [python-chess](https://github.com/niklasf/python-chess) for rules and UCI. The optional three- and four-piece Syzygy tables come from its checksum-pinned 1.11.2 source archive. The installers verify official releases before placing binaries locally. This Git project does not bundle the engines or their networks.
 
+- [Stockfish development snapshot and contributors](https://github.com/official-stockfish/Stockfish/tree/2f24354ca86b97ebfad8914584080d611c80e1c5)
 - [Stockfish 19 source and contributors](https://github.com/official-stockfish/Stockfish/tree/sf_19)
 - [PlentyChess 8.0.0 by Yoshie2000](https://github.com/Yoshie2000/PlentyChess/tree/b-v8.0.0)
 - [Reckless 0.9.0 by its developers](https://github.com/codedeliveryservice/Reckless/tree/v0.9.0)

@@ -62,13 +62,13 @@ def run(args):
         tb = stack.enter_context(chess.syzygy.open_tablebase(str(tables.DIRECTORY)))
         engines = {}
         for name, cmd in [
-            ("hisn2", [sys.executable, str(ROOT / "hisn.py")]),
+            ("hisn4", [sys.executable, str(ROOT / "hisn.py")]),
             ("hisn1", [sys.executable, args.previous]),
             ("sf", executable()),
             ("sf_tables", executable()),
         ]:
             e = stack.enter_context(chess.engine.SimpleEngine.popen_uci(cmd))
-            if "Stockfish 19" not in e.id["name"]:
+            if "Stockfish" not in e.id["name"]:
                 raise RuntimeError(e.id)
             e.configure({"Threads": 1, "Hash": 16})
             if name == "sf_tables":

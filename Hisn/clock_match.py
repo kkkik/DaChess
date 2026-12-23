@@ -1,6 +1,8 @@
 """Paired games from short openings. Enforce a shared game clock plus increment."""
 
 import argparse
+import datetime
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
@@ -49,14 +51,18 @@ GAMBITS = [
 def pair(args, opening, index):
     with ExitStack() as stack:
         home = stack.enter_context(
-            chess.engine.SimpleEngine.popen_uci([sys.executable, str(ROOT / "hisn.py")])
+            chess.engine.SimpleEngine.popen_uci(
+                [sys.executable, str(ROOT / "hisn.py")], env={**os.environ, "HISN_CLOCK_ONLY": "1"}
+            )
         )
         away = stack.enter_context(chess.engine.SimpleEngine.popen_uci(executable()))
-        if "PlentyChess" not in home.id["name"] or "Reckless" not in home.id["name"]:
-            raise RuntimeError("Install both partners before using the fusion benchmark")
+        if not home.id["name"].startswith("Hisn 4.0 + Stockfish"):
+            raise RuntimeError(home.id)
+        if away.id["name"] != "Stockfish 19":
+            raise RuntimeError(away.id)
+        if "Fusion" in home.options:
+            home.configure({"Fusion": False})
         for engine in (home, away):
-            if "Stockfish 19" not in engine.id["name"]:
-                raise RuntimeError(engine.id)
             engine.configure(
                 {
                     "Hash": 96,
@@ -71,13 +77,16 @@ def pair(args, opening, index):
             board = chess.Board()
             game = chess.pgn.Game()
             players = {side: home, not side: away}
+            names = {side: home.id["name"].split(" + PlentyChess")[0], not side: away.id["name"]}
             remaining = {True: args.seconds, False: args.seconds}
             game.headers.update(
-                Event="Hisn clock test",
+                Event="Hisn 4.0 clock test",
+                Date=datetime.date.today().strftime("%Y.%m.%d"),
+                Fusion="offline opening preparation only",
                 Site="Local",
                 Round=str(2 * index + 2 - int(side)),
-                White=players[True].id["name"],
-                Black=players[False].id["name"],
+                White=names[True],
+                Black=names[False],
                 TimeControl=f"{args.seconds}+{args.inc}",
                 HashMB="96",
                 Threads=str(args.threads),
@@ -146,7 +155,7 @@ if __name__ == "__main__":
     p.add_argument("--out", default="clock.pgn")
     p.add_argument("--extra", action="store_true", help="Second set of paired openings")
     p.add_argument("--gambits", action="store_true")
-    p.add_argument("--threads", type=int, choices=range(3, 17), default=3)
+    p.add_argument("--threads", type=int, choices=range(1, 17), default=3)
     args = p.parse_args()
     lines = GAMBITS if args.gambits else EXTRA if args.extra else OPENINGS
     if not tables.available() or args.seconds < 1 or args.inc < 0:

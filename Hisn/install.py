@@ -1,5 +1,6 @@
-"""Install a verified official Stockfish 19 binary next to Hisn."""
+"""Install checksummed Stockfish executables without replacing a stable build with a snapshot."""
 
+import argparse
 import hashlib
 import os
 import platform
@@ -25,6 +26,17 @@ DIGESTS = {
 }
 
 
+DEV_RELEASE = "https://github.com/official-stockfish/Stockfish/releases/download/stockfish-dev-20261223-2f24354c/"
+DEV_DIGESTS = {
+    "stockfish-linux-arm64-universal.tar.gz": "e560eca9d1a2a9174b4c0df21a92eef67dcfd587b46657fccbdff3acbb393e14",
+    "stockfish-linux-riscv64-universal.tar.gz": "b24ee447356eaf67edd260f1e7f3a462c85530bf065a2b22644cdb9d8472d995",
+    "stockfish-linux-x86-64-universal.tar.gz": "5a9f711f598be6d0ce6667479e7a0d80029fb4a5b36c84ba964410727b9427a9",
+    "stockfish-macos-universal.tar.gz": "2bdddf24b997d5d42b627957d5df38e4a844c56788be0f75c7c1ec625c22262a",
+    "stockfish-windows-arm64-universal.zip": "34dd4011db3a41438d14c4aa0fe9ee4e0424215df6ad74b8ba7382f0c391e86b",
+    "stockfish-windows-x86-64-universal.zip": "51f4637574dcc14621b96555a9aeef03da0960b869bc1d082a5f10eaaf68bb39",
+}
+
+
 def archive_name():
     system = platform.system().lower()
     machine = platform.machine().lower()
@@ -35,13 +47,14 @@ def archive_name():
     return f"stockfish-{system}-{arch}-universal{suffix}"
 
 
-def install(name, stream):
-    if name not in DIGESTS:
+def install(name, stream, *, development=False):
+    digests = DEV_DIGESTS if development else DIGESTS
+    if name not in digests:
         raise ValueError("Unsupported platform. Set HISN_STOCKFISH to a local executable.")
     folder = ROOT / "bin"
     folder.mkdir(exist_ok=True)
     windows = name.endswith(".zip")
-    exe = "stockfish.exe" if windows else "stockfish"
+    exe = ("stockfish-dev" if development else "stockfish") + (".exe" if windows else "")
     binary = name.removesuffix(".tar.gz").removesuffix(".zip") + (".exe" if windows else "")
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         archive, dest = Path(temp) / name, Path(temp) / exe
@@ -50,7 +63,7 @@ def install(name, stream):
             while chunk := stream.read(1024 * 1024):
                 digest.update(chunk)
                 output.write(chunk)
-        if digest.hexdigest() != DIGESTS[name]:
+        if digest.hexdigest() != digests[name]:
             raise ValueError("Stockfish checksum mismatch. Installation aborted.")
         if windows:
             with zipfile.ZipFile(archive) as package:
@@ -67,16 +80,33 @@ def install(name, stream):
     return folder / exe
 
 
-if __name__ == "__main__":
+def download(development):
     name = archive_name()
     if name not in DIGESTS:
-        sys.exit("Unsupported platform. Set HISN_STOCKFISH to a local executable.")
-    print("Installing Stockfish 19 from", RELEASE + name)
-    with urllib.request.urlopen(RELEASE + name, timeout=90) as source:
-        print(install(name, source))
-    try:
-        tables.fetch()
-    except (OSError, ValueError, tarfile.TarError) as exc:
-        print(
-            f"Stockfish installed. Optional tables unavailable ({exc}). Retry with python tables.py."
-        )
+        raise ValueError("Unsupported platform. Set HISN_STOCKFISH to a local executable.")
+    url = (DEV_RELEASE if development else RELEASE) + name
+    print("Installing", url, flush=True)
+    with urllib.request.urlopen(url, timeout=90) as source:
+        return install(name, source, development=development)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--dev", action="store_true", help="Add the 2f24354c snapshot alongside stable"
+    )
+    args = parser.parse_args()
+    if args.dev:
+        try:
+            print(download(True))
+        except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, StopIteration) as exc:
+            print(f"Snapshot unavailable ({exc}). Keeping the stable engine.")
+            sys.exit(1)
+    else:
+        print(download(False))
+        try:
+            tables.fetch()
+        except (OSError, ValueError, tarfile.TarError) as exc:
+            print(
+                f"Stockfish installed. Optional tables unavailable ({exc}). Retry with python tables.py."
+            )

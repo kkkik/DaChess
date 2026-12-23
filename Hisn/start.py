@@ -33,6 +33,17 @@ if __name__ == "__main__":
         run("install.py")
     elif not (ROOT / "bin" / "syzygy4" / "KPvKP.rtbz").exists():
         run("tables.py")
+    attempted = ROOT / "bin" / "snapshot-2f24354c.attempted"
+    if (
+        not os.getenv("HISN_STOCKFISH")
+        and not (ROOT / "bin" / ("stockfish-dev" + suffix)).is_file()
+        and not attempted.exists()
+    ):
+        try:
+            run("install.py", "--dev")
+        except subprocess.CalledProcessError:
+            print("Using Stockfish 19. You can retry the snapshot with install.py --dev.")
+            attempted.touch()
     if any(
         not os.getenv("HISN_" + n.upper()) and not (ROOT / "bin" / (n + suffix)).is_file()
         for n in ("reckless", "plentychess")
