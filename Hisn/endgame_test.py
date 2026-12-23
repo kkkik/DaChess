@@ -30,15 +30,15 @@ def outcome(tb, board):
     return value if abs(value) == 2 else 0
 
 
-def sample(tb, count):
+def sample(tb, count, materials=MATERIAL):
     rng = random.Random(SEED)
     seen = set()
-    for material in MATERIAL:
+    for material in materials:
         n = 0
         while n < count:
             b = chess.Board(None)
             b.turn = bool(rng.getrandbits(1))
-            for sq, symbol in zip(rng.sample(range(64), 4), "Kk" + material):
+            for sq, symbol in zip(rng.sample(range(64), 2 + len(material)), "Kk" + material):
                 b.set_piece_at(sq, chess.Piece.from_symbol(symbol))
             if not b.is_valid() or b.is_game_over() or b.epd() in seen:
                 continue
@@ -62,7 +62,7 @@ def run(args):
         tb = stack.enter_context(chess.syzygy.open_tablebase(str(tables.DIRECTORY)))
         engines = {}
         for name, cmd in [
-            ("hisn4", [sys.executable, str(ROOT / "hisn.py")]),
+            ("hisn5", [sys.executable, str(ROOT / "hisn.py")]),
             ("hisn1", [sys.executable, args.previous]),
             ("sf", executable()),
             ("sf_tables", executable()),

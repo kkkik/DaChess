@@ -8,6 +8,8 @@ import chess.pgn
 import chess.syzygy
 
 import tables
+from audit_five import verify
+from clock_match import FRESH
 from endgame_test import outcome
 from hisn import ROOT
 
@@ -52,18 +54,31 @@ def replay():
         with path.open(encoding="utf-8") as stream:
             while game := chess.pgn.read_game(stream):
                 assert not game.errors
-                home = ("Hisn 2.0", "Hisn 3.0", "Hisn 4.0")
+                home = ("Hisn 2.0", "Hisn 3.0", "Hisn 4.0", "Hisn 5.0")
                 is_white = game.headers["White"].startswith(home)
                 assert game.headers["White" if is_white else "Black"].startswith(home)
                 assert is_white == (int(game.headers["Round"]) % 2 == 1)
                 board = game.board()
+                if path.name == "v5-fresh.pgn":
+                    assert int(game.headers["Round"]) == len(openings) + 1
+                    assert game.headers["Black" if is_white else "White"] == "Stockfish 19"
+                    assert game.headers["TimeControl"] == "4+0.06"
+                    assert game.headers["Syzygy"] == "3-5"
+                    assert game.headers["Threads"] == "2"
+                    clocks = [4.0, 4.0]
                 opening = []
                 for node in game.mainline():
                     assert node.move in board.legal_moves
                     if node.emt() is None:
                         opening.append(node.move.uci())
-                    elif path.name.startswith(("fusion", "v4")):
+                    elif path.name.startswith(("fusion", "v4", "v5")):
                         assert node.clock() is not None and node.clock() >= 0
+                    if path.name == "v5-fresh.pgn" and node.emt() is not None:
+                        t = board.turn
+                        assert abs(clocks[t] + 0.06 - node.emt() - node.clock()) < 0.002
+                        clocks[t] = node.clock()
+                        if "Hisn only legal reply" in node.comment:
+                            assert t == is_white and board.legal_moves.count() == 1
                     if "Hisn fusion" in node.comment:
                         assert board.turn == is_white
                         tokens = node.comment.split("Hisn fusion ")[-1].split()
@@ -104,6 +119,11 @@ def replay():
                         path.name, game.headers["Round"], game.headers["Termination"], board.ply()
                     )
         assert openings and len(openings) % 2 == 0
+        if path.name == "v5-fresh.pgn":
+            assert len(openings) == 2 * len(FRESH)
+            for line, moves in zip(FRESH, openings[::2], strict=True):
+                b = chess.Board()
+                assert [b.push_san(san).uci() for san in line.split()] == moves
         print(path.name, dict(results), dict(votes))
 
 
@@ -111,3 +131,7 @@ if __name__ == "__main__":
     replay()
     with chess.syzygy.open_tablebase(str(tables.DIRECTORY)) as tb:
         audit(tb)
+        if tables.coverage(tb) == 5:
+            for suffix in ("", "-500"):
+                verify(ROOT / "benchmarks" / f"five{suffix}.csv")
+                verify(ROOT / "benchmarks" / f"five-prior{suffix}.csv", ["hisn4"])

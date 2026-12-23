@@ -19,7 +19,7 @@ def state(engine, request):
         raise ValueError("Invalid move list")
     b = position(["startpos", "moves", *moves])
     seconds = int(request["seconds"])
-    if seconds not in (1, 5, 15, 30, 60):
+    if seconds not in (1, 5, 15, 30, 60, 120):
         raise ValueError("Invalid time")
     engine.cancel_reply()
     multi = request.get("fusion", True)
@@ -29,7 +29,7 @@ def state(engine, request):
     if engine.sf and engine.panel.enabled != multi:
         engine.panel.configure("Fusion", str(multi))
     info = {
-        "tables": bool(engine.tb),
+        "tables": engine.coverage,
         "can_fuse": bool(engine.sf and len(engine.panel.others) == 2 and engine.panel.threads >= 3),
         "threads": engine.panel.threads,
     }

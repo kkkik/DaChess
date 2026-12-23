@@ -8,7 +8,14 @@ from pathlib import Path
 @lru_cache(maxsize=1)
 def entries():
     combined = {}
-    for filename in ("repertoire.json", "trio.json", "lessons.json", "review.json"):
+    for filename in (
+        "repertoire.json",
+        "trio.json",
+        "continuations.json",
+        "lessons.json",
+        "defense.json",
+        "review.json",
+    ):
         try:
             data = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
             if isinstance(data["entries"], dict):
@@ -27,7 +34,7 @@ def lookup(board, limit, budget, moves, solo=False):
         or board.halfmove_clock >= 75
         or board.is_repetition(2)
         or (not solo and budget > 1.0)
-        or board.occupied.bit_count() <= 4
+        or board.occupied.bit_count() <= 5
     ):
         return None
     item = entries().get(board.epd())

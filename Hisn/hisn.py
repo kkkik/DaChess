@@ -75,6 +75,23 @@ def position(tokens):
     return board
 
 
+def advance(previous, tokens):
+    """Reuse only an exact startpos prefix. Other roots and takebacks reparse."""
+    if (
+        previous is not None
+        and tokens[:2] == ["startpos", "moves"]
+        and previous.root().fen() == chess.STARTING_FEN
+    ):
+        prefix = [m.uci() for m in previous.move_stack]
+        if tokens[2 : 2 + len(prefix)] == prefix:
+            b = previous.copy()
+            for code in tokens[2 + len(prefix) :]:
+                if not b.push_uci(code):
+                    raise ValueError("Null move in game")
+            return b
+    return position(tokens)
+
+
 def limits(tokens, board):
     args, roots = {}, None
     fields = {
@@ -151,6 +168,8 @@ class Hisn:
         self.background = None
         self.use_book = True
         self.tb = chess.syzygy.open_tablebase(str(tables.DIRECTORY)) if tables.available() else None
+        self.coverage = tables.coverage(self.tb)
+        self.prediction = None
         self.game = 0
         self.stop = threading.Event()
         self.analysis = None
@@ -186,11 +205,11 @@ class Hisn:
 
     def name(self):
         if not self.sf:
-            return "Hisn 4.0 Solo"
+            return "Hisn 5.0 Solo"
         names = [self.sf.id["name"]]
         if self.panel.ready:
             names.extend(helper.id["name"] for helper in self.panel.others)
-        return "Hisn 4.0 + " + " + ".join(names)
+        return "Hisn 5.0 + " + " + ".join(names)
 
     def prepare_reply(self, board, seconds):
         """Use a bounded share of the human's turn to warm Stockfish's hash."""
@@ -198,8 +217,17 @@ class Hisn:
         if self.sf and not board.is_game_over(claim_draw=True):
             try:
                 self.panel.route(seconds >= 0.25)
+                target = board.copy()
+                if (
+                    self.prediction
+                    and self.prediction[0] == board.fen()
+                    and self.prediction[1] in board.legal_moves
+                ):
+                    target.push(self.prediction[1])
+                    if target.is_game_over(claim_draw=True):
+                        return
                 self.background = self.sf.analysis(
-                    board.copy(),
+                    target,
                     chess.engine.Limit(time=min(seconds, 30)),
                     game=self.game,
                     info=chess.engine.INFO_NONE,
@@ -240,6 +268,7 @@ class Hisn:
 
     def choose(self, board, limit, roots, emit):
         start = monotonic()
+        self.prediction = None
         self.cancel_reply()
         limit = copy.copy(limit)
         moves = list(board.legal_moves) if roots is None else roots
@@ -247,6 +276,15 @@ class Hisn:
             return None
         budget = clock(limit, board.turn)
         if limit is not None:
+            if (
+                len(moves) == 1
+                and roots is None
+                and limit.time is None
+                and (limit.white_clock is not None or limit.black_clock is not None)
+                and not (limit.nodes or limit.depth or limit.mate)
+            ):
+                emit("info string Hisn only legal reply")
+                return moves[0]
             exact = endings.solve(board, moves)
             if exact:
                 move, distance = exact
@@ -271,7 +309,9 @@ class Hisn:
                 moves, wdl = solved
                 roots = moves
                 emit(f"info string Hisn Syzygy WDL {wdl}")
-                if len(moves) == 1:
+                if len(moves) == 1 or (
+                    wdl == 2 and budget <= 1.0 and not (limit.depth or limit.nodes or limit.mate)
+                ):
                     emit(f"info tbhits 1 pv {moves[0].uci()}")
                     return moves[0]
             # Spend no speculative proof time on very fast backend searches.
@@ -314,7 +354,12 @@ class Hisn:
                             for info in active:
                                 if "depth" in info or "score" in info:
                                     emit(info_line(info, board.turn))
-                        best = active.wait().move
+                        reply = active.wait()
+                        best = reply.move
+                        if best in moves and reply.ponder:
+                            after = board.copy(stack=False)
+                            after.push(best)
+                            self.prediction = (after.fen(), reply.ponder)
                         if fast:
                             emit(info_line(active.info, board.turn))
                 if best in moves:
@@ -391,8 +436,8 @@ class Hisn:
                         ):
                             self.panel.configure(key, " ".join(args[split + 1 :]) or None)
                     elif cmd == "position":
-                        self.board = None
-                        self.board = position(args)
+                        previous, self.board = self.board, None
+                        self.board = advance(previous, args)
                     elif cmd == "go":
                         if self.board is None:
                             raise ValueError("Position rejected")

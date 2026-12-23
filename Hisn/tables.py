@@ -1,4 +1,4 @@
-"""Install and probe the 35 complete three/four-piece Syzygy file pairs."""
+"""Install basic Syzygy tables and probe up to five pieces."""
 
 import hashlib
 import io
@@ -50,6 +50,17 @@ def fetch():
     print(f"Installed {len(FILES)} Syzygy files in {DIRECTORY}")
 
 
+def coverage(tb):
+    if not tb:
+        return 0
+    for size in (5, 4, 3):
+        if all(
+            name in tb.wdl and name in tb.dtz for name in chess.syzygy.tablenames(piece_count=size)
+        ):
+            return size
+    return 0
+
+
 def candidates(tb, board, moves):
     """Filter by WDL and distance to the next conversion, from the mover's POV.
 
@@ -58,7 +69,8 @@ def candidates(tb, board, moves):
     """
     if (
         tb is None
-        or board.occupied.bit_count() > 4
+        or board.occupied.bit_count() > 5
+        or chess.syzygy.calc_key(board) not in tb.wdl
         or board.castling_rights
         or board.is_repetition(2)
         or board.halfmove_clock >= 90
@@ -80,7 +92,7 @@ def candidates(tb, board, moves):
                     if abs(value) == 1:
                         value = 0
                     distance = 1 if zero else abs(tb.probe_dtz(board)) + 1 if value else 0
-                    if value and not zero and board.halfmove_clock + distance > 99:
+                    if value and not zero and board.halfmove_clock + distance - 1 > 99:
                         return None
                 scored.append((value, distance, move))
             finally:

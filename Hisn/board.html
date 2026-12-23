@@ -54,7 +54,7 @@ h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
 <h2 id="status" aria-live="polite">تحميل الرقعة…</h2>
 <label>وقت حِصن لكل نقلة<select id="time">
 <option value="1">ثانية</option><option value="5">٥ ثوانٍ</option>
-<option value="15" selected>١٥ ثانية</option><option value="30">٣٠ ثانية</option><option value="60">دقيقة</option></select></label>
+<option value="15" selected>١٥ ثانية</option><option value="30">٣٠ ثانية</option><option value="60">دقيقة</option><option value="120">دقيقتان</option></select></label>
 <label>طريقة البحث<select id="fusion"><option value="full">كامل المعالجة</option><option value="team" selected>ثلاثي</option></select></label>
 <label>لونك بالمباراة الجديدة<select id="color"><option value="w">الأبيض</option><option value="b">الأسود</option></select></label>
 <label><small>حلّل أثناء دوري (حتى ٣٠ ثانية)</small><input id="prepare" type="checkbox" checked></label>
@@ -96,7 +96,7 @@ function render(){
   if(!game.can_fuse)$("fusion").value="full";
   $("fusion").querySelector('[value="team"]').disabled=!game.can_fuse;
   $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
-  $("source").textContent=[game.source,game.tables?"جداول ٣ و٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
+  $("source").textContent=[game.source,game.tables===5?"جداول حتى ٥ قطع مفعّلة":game.tables?"جداول حتى ٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
   const votes=$("votes"); votes.replaceChildren();
   if(game.votes?.length===3){
     game.votes.forEach((m,i)=>{

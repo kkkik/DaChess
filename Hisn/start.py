@@ -51,6 +51,8 @@ if __name__ == "__main__":
         run("partners.py")
     if not all((ROOT / f"{name}.dtm").is_file() for name in ("krk", "kqk")):
         run("endings.py")
+    if "--five" in sys.argv:
+        run("five.py")
     try:
         run("board.py")
     except KeyboardInterrupt:

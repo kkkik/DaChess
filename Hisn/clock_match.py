@@ -11,6 +11,7 @@ from time import perf_counter
 
 import chess.engine
 import chess.pgn
+import chess.syzygy
 
 import tables
 from hisn import ROOT, executable
@@ -48,6 +49,23 @@ GAMBITS = [
 ]
 
 
+# A separate suite. None of these lines feed the book builders.
+FRESH = [
+    "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Qb6",
+    "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 d5",
+    "d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7",
+    "d4 d5 c4 c6 Nc3 Nf6 Nf3 e6 Bg5 dxc4 e4 b5",
+    "e4 e6 d4 d5 Nd2 c5 exd5 Qxd5 Ngf3 cxd4 Bc4 Qd6",
+    "d4 Nf6 c4 e6 Nf3 d5 g3 Bb4+ Bd2 Be7 Bg2 O-O O-O dxc4",
+    "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6",
+    "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 d5",
+    "c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 e3 d6 Nge2 f5",
+    "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6",
+    "d4 Nf6 c4 e6 Nc3 Bb4 Qc2 d5 cxd5 exd5 Bg5 c5",
+    "e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3 Na6",
+]
+
+
 def pair(args, opening, index):
     with ExitStack() as stack:
         home = stack.enter_context(
@@ -56,7 +74,7 @@ def pair(args, opening, index):
             )
         )
         away = stack.enter_context(chess.engine.SimpleEngine.popen_uci(executable()))
-        if not home.id["name"].startswith("Hisn 4.0 + Stockfish"):
+        if not home.id["name"].startswith("Hisn 5.0 + Stockfish"):
             raise RuntimeError(home.id)
         if away.id["name"] != "Stockfish 19":
             raise RuntimeError(away.id)
@@ -80,7 +98,7 @@ def pair(args, opening, index):
             names = {side: home.id["name"].split(" + PlentyChess")[0], not side: away.id["name"]}
             remaining = {True: args.seconds, False: args.seconds}
             game.headers.update(
-                Event="Hisn 4.0 clock test",
+                Event="Hisn 5.0 clock test",
                 Date=datetime.date.today().strftime("%Y.%m.%d"),
                 Fusion="offline opening preparation only",
                 Site="Local",
@@ -90,7 +108,7 @@ def pair(args, opening, index):
                 TimeControl=f"{args.seconds}+{args.inc}",
                 HashMB="96",
                 Threads=str(args.threads),
-                Syzygy="3-4",
+                Syzygy=f"3-{args.coverage}",
                 OwnBook="Hisn only",
             )
             node = game
@@ -153,13 +171,16 @@ if __name__ == "__main__":
     p.add_argument("--inc", type=float, default=0.08)
     p.add_argument("--workers", type=int, choices=range(1, 5), default=1)
     p.add_argument("--out", default="clock.pgn")
+    p.add_argument("--fresh", action="store_true", help="Twelve additional paired openings")
     p.add_argument("--extra", action="store_true", help="Second set of paired openings")
     p.add_argument("--gambits", action="store_true")
     p.add_argument("--threads", type=int, choices=range(1, 17), default=3)
     args = p.parse_args()
-    lines = GAMBITS if args.gambits else EXTRA if args.extra else OPENINGS
+    lines = FRESH if args.fresh else GAMBITS if args.gambits else EXTRA if args.extra else OPENINGS
     if not tables.available() or args.seconds < 1 or args.inc < 0:
         p.error("Install tables and supply valid time controls")
+    with chess.syzygy.open_tablebase(str(tables.DIRECTORY)) as tb:
+        args.coverage = tables.coverage(tb)
     with (
         Path(args.out).open("x", encoding="utf-8") as out,
         ThreadPoolExecutor(args.workers) as pool,

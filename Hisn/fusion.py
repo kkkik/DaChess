@@ -198,7 +198,9 @@ def search(owner, board, moves, limit, budget, emit, encode):
                     candidate = challenge(votes, last, score.pov(board.turn) if score else None)
                     if candidate and deadline - monotonic() >= 0.035:
                         active.stop()
-            primary = active.wait().move
+            answer = active.wait()
+            primary = answer.move
+            predicted = answer.ponder
             score = active.info.get("score")
     finally:
         if votes is None:
@@ -222,10 +224,16 @@ def search(owner, board, moves, limit, budget, emit, encode):
             for info in review:
                 if "depth" in info or "score" in info:
                     emit(encode(info, board.turn))
-            checked = review.wait().move
+            reviewed = review.wait()
+            checked = reviewed.move
             if checked in (primary, rival):
                 choice = checked
                 decision = "verified"
+                predicted = reviewed.ponder
+    if predicted:
+        after = board.copy(stack=False)
+        after.push(choice)
+        owner.prediction = (after.fen(), predicted)
     emit(
         f"info string Hisn fusion {primary.uci()} "
         + " ".join(m.uci() for m in votes)
