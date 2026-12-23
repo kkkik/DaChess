@@ -30,6 +30,7 @@ def state(engine, request):
         engine.panel.configure("Fusion", str(multi))
     info = {
         "tables": engine.coverage,
+        "six": engine.six_count,
         "can_fuse": bool(engine.sf and len(engine.panel.others) == 2 and engine.panel.threads >= 3),
         "threads": engine.panel.threads,
     }
@@ -71,6 +72,8 @@ def state(engine, request):
         b.push(move)
         if request.get("prepare") is True:
             engine.prepare_reply(b, seconds)
+            if engine.background:
+                info["preparing"] = 1 + len(engine.panel.active)
     history = b.root()
     san = []
     for move in b.move_stack:

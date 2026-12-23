@@ -1,12 +1,14 @@
-# ♜ حِصن | Hisn 5.0
+# ♜ حِصن | Hisn 6.0
 
 محرك شطرنج مجاني مفتوح المصدر مع رقعة عربية محلية وواجهة UCI. يجمع بين **Stockfish dev** و**PlentyChess 8.0.0** و**Reckless 0.9.0** لتحضير الافتتاحيات ومقارنة النقلات. يعتمد البحث الأساسي على Stockfish. هذا المجلد مستقل عن تطبيق DaChess على iOS.
 
-**تقدّم حِصن ٥ على Stockfish 19 بنتيجة ١٣٫٥ مقابل ١٠٫٥** في [٢٤ مباراة سريعة](benchmarks/v5-fresh.pgn). حقق [٥ انتصارات بكش مات](highlights/Hisn-5-wins.pgn) و١٧ تعادلًا وخسارتين. فاز بالأبيض فقط. هذه نتيجة عيّنة صغيرة من افتتاحيات محددة، ولا تثبت تفوّقًا عامًا.
+**حِصن ٦ أمام Stockfish 19 في ٣٢ مباراة سريعة** حقق فوزًا واحدًا بالأبيض و٣١ تعادلًا بلا خسارة. أنهى [المباراة رقم ٢٧](highlights/Hisn-6-win.pgn) بالنقلة `65.Qg7#`. كانت الحصيلة ١٦٫٥ مقابل ١٥٫٥. لا تكفي هذه العيّنة لإثبات تفوّق ثابت أو تصنيف ٥٠٠٠ Elo.
 
 ## التشغيل على الكمبيوتر
 
 نزّل [ملف المشروع المضغوط](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip) وفكّه، ثم افتح الطرفية داخل مجلد `Hisn`. استخدم Python 3.10 أو أحدث مع اتصال بالإنترنت عند التشغيل الأول. نفّذ `python3 start.py` على Linux أو macOS، أو `py -3 start.py` على Windows.
+
+**لتفعيل جميع الجداول المدعومة** استخدم `python3 start.py --six` أو `py -3 start.py --six` على Windows. هذا يضيف نحو ١٫١٩ غيغابايت للجداول فوق التثبيت الأساسي. يكتفي البرنامج بتثبيت ما ينقص عند الترقية. اختر «ثلاثي» وفعّل «حلّل أثناء دوري» لتشغيل المحركات الثلاثة أثناء التفكير في الردّ. يعرض شريط الرقعة عدد المحركات التي تحضّر الرد وعدد فئات الست قطع المثبتة.
 
 **لتفعيل نهايات الخمس قطع** استخدم `python3 start.py --five` أو `py -3 start.py --five` على Windows. يضيف هذا الخيار نحو ٩٨٠ ميغابايت عند التثبيت الأول. يمكن استئناف التنزيل بالأمر نفسه. تحقّق من ظهور «جداول حتى ٥ قطع مفعّلة» على الرقعة. تُستخدم الملفات تلقائيًا بعد ذلك. التثبيت العادي يشمل جداول الثلاث والأربع قطع.
 
@@ -35,7 +37,39 @@ py -3 start.py
 
 تحتفظ أداة التثبيت بنسخة Stockfish 19 المستقرة وتحاول إضافة نسخة التطوير التجريبية `2f24354c`. قد تنتهي صلاحية رابط نسخة التطوير. في هذه الحالة تعتمد الرقعة على النسخة المستقرة. راجع اسم المحرك الظاهر على الرقعة لمعرفة النسخة المستخدمة.
 
-## اختبار الإصدار الخامس
+## مقارنة الإصدارين ضد Stockfish 19
+
+| إصدار حِصن وسجل المباريات | فوز | تعادل | خسارة | نقاط حِصن من ٣٢ |
+|---|---:|---:|---:|---:|
+| [٥٫٠](benchmarks/v5-control.pgn) | 3 | 26 | 3 | 16 |
+| [٦٫٠](benchmarks/v6-trial.pgn) | 1 | 31 | 0 | 16.5 |
+
+لعب كل إصدار ضد النسخة الرسمية Stockfish 19 من ١٦ وضعية، منها وضع البداية، مرة بالأبيض ومرة بالأسود لكل وضعية. استخدم الطرفان خيطي بحث و٩٦ ميبيبايت من ذاكرة البحث وجداول حتى خمس قطع، مع ٤ ثوانٍ للمباراة وزيادة ٠٫٠٦ ثانية للنقلة. جرت أربع مباريات بالتوازي على جهاز مشترك. بقي كتاب حِصن متاحًا له وحده. في مباريات الساعة يعمل Stockfish dev محركًا أساسيًا لحِصن، مع تعطيل المساعدين المباشرين والتفكير أثناء دور الخصم وحزمة الست قطع.
+
+حسبت أداة `rating.py` فرقًا وصفيًا قدره نحو ١١ نقطة Elo عن Stockfish 19 في العيّنة الجديدة باستخدام `400 × log10(score / (1 − score))`، حيث تمثل `score` نسبة النقاط. تعادلت ١٥ مواجهة من أصل ١٦ عند جمع مباراتي كل وضعية، ورجحت واحدة لحِصن ٦. أعطى اختبار الإشارة ثنائي الطرف قيمة `p = 1` بعد استبعاد الأزواج المتعادلة. لا يمكن استنتاج تصنيف مطلق من ذلك. سجل الإصدار السادس انتصارات أقل وخسارات أقل من الإصدار الخامس.
+
+### تحسينات البحث
+
+- يبدأ المساعدان الآن التحضير مع المحرك الرئيسي أثناء دور اللاعب عند تفعيل الوضع الثلاثي. تُلغى عمليات التحضير عند رجوع الدور أو التراجع عن نقلة.
+- يفحص الباحث التكتيكي نقلات هادئة يمكنها فرض المات في نقلتين، ويتحقق من جميع الردود القانونية بما فيها إمكان المطالبة بالتعادل. مثال من الاختبار `7k/1Q6/2p5/4K3/8/8/8/8 w - - 0 1` مع خط `1.Kf6 Kg8 2.Qg7#`.
+- في البحث السريع يرسل حِصن للمحرك الأساسي الوضع بعد آخر نقلة بيدق أو أخذ، مع كامل التاريخ اللاحق اللازم لتكرار الوضع. عند ضيق الوقت يمكنه اختيار تعادل محفوظ بالجداول فورًا.
+
+### اختبار نهايات الست قطع
+
+تغطي الحزمة سبع فئات محددة من دون بيادق. تشمل رخّين مقابل رخّين، وجميع مقابلات قطعتين خفيفتين ضد قطعتين خفيفتين. القائمة الكاملة مع بصمات الملفات في [syzygy6.json](syzygy6.json). تحتاج الحزمة إلى جداول الخمس قطع كي تغطي ما بعد الأخذ.
+
+يقارن [سجل النهايات](benchmarks/six.csv) نقلة واحدة لكل محرك من ١٧٥ وضعية مولّدة ببذرة ثابتة، منها ٣٦ فوزًا و١٣٩ تعادلًا. اخترنا ٢٥ وضعية لكل فئة مع استبعاد المواقف التي تعطي كل نقلاتها النتيجة نفسها. حد البحث ٥٠٠ عقدة مع خيط واحد وذاكرة بحث ١٦ ميبيبايت. لا يشمل الحد كلفة قراءة الجداول.
+
+| الإعداد | نقلات حافظت على النتيجة الصحيحة من ١٧٥ |
+|---|---:|
+| حِصن ٦ مع حزمة الست قطع | 175 |
+| حِصن ٥ حتى خمس قطع | 172 |
+| Stockfish 19 مع حزمة الست قطع | 175 |
+| Stockfish 19 حتى خمس قطع | 169 |
+
+## اختبار الإصدار الخامس السابق
+
+**تقدّم حِصن ٥ على Stockfish 19 بنتيجة ١٣٫٥ مقابل ١٠٫٥** في [٢٤ مباراة سريعة](benchmarks/v5-fresh.pgn). حقق [٥ انتصارات بكش مات](highlights/Hisn-5-wins.pgn) و١٧ تعادلًا وخسارتين. فاز بالأبيض فقط. هذه نتيجة عيّنة صغيرة من افتتاحيات محددة، ولا تثبت تفوّقًا عامًا.
 
 بدأت كل مباراتين من الوضع نفسه مع تبادل الألوان. اخترنا ١٢ افتتاحية جديدة خارج كتاب حِصن، ولم يسجل المحرك أي نقلة من الكتاب أثناء هذه المباريات. استخدم الطرفان ٤ ثوانٍ للمباراة مع زيادة ٠٫٠٦ ثانية لكل نقلة، وخيطي بحث، وذاكرة بحث ٩٦ ميبيبايت وجداول Syzygy حتى ٥ قطع. جرت أربع مباريات بالتوازي على جهاز مشترك. استُخدمت نسخة Stockfish التطويرية للبحث الأساسي في حِصن. توقّف التحليل أثناء دور الخصم والاقتراع المباشر بين المحركات.
 
@@ -107,7 +141,22 @@ The last command starts UCI. Choose the environment's interpreter with the absol
 
 To supply existing binaries, set `HISN_STOCKFISH`, `HISN_PLENTYCHESS` and `HISN_RECKLESS` to their full executable paths. Otherwise use `python install.py` for Stockfish and tables, `python partners.py` for helpers and `python endings.py` for local mate tables. On compatible x86-64 machines, `python partners.py --arch avx2` explicitly requests AVX2. Use `--arch generic` for older x86-64 hardware. Keep local binaries and generated table files out of Git.
 
-## Reproducible checks
+## Reproduce the version 6 tests
+
+Install the [version 5 code](https://github.com/kkkik/DaChess/tree/262f640ad054b460fa7188089b6a925b12642bb5/Hisn) separately with its five-piece tables and the same pinned development engine. Replace `/path/to/v5/hisn.py` with its script path. Run from this folder inside the virtual environment. Use new output paths for each run.
+
+```sh
+python six_tables.py
+python parallel_suite.py --previous /path/to/v5/hisn.py --out baseline.pgn
+python parallel_suite.py --out candidate.pgn
+python rating.py baseline.pgn candidate.pgn
+python audit_six.py --previous /path/to/v5/hisn.py --out new-six.csv
+python audit_six.py --verify benchmarks/six.csv
+```
+
+The clock suite caps both engines at five pieces. The six-piece audit loads the additional files directly for Hisn 6 and supplies both directories to its matching Stockfish 19 reference. The random sample takes time to generate because most two-knights versus two-knights positions do not distinguish moves. Published games can be replayed with `python validate.py`.
+
+## Additional checks
 
 ```sh
 python -m unittest discover -s tests -v
@@ -124,7 +173,7 @@ python clock_match.py --gambits --workers 1 --threads 4 --seconds 4 --inc 0.06 -
 
 Use fresh output names. For the comparison, install [Hisn 4.0](https://github.com/kkkik/DaChess/tree/d12ac52595022976340df02dc0c324253c408af9/Hisn) separately with the same dev build and just its original three- and four-piece tables. Run `python compare_four.py --previous /path/to/v4/hisn.py --nodes 500 --out prior500.csv` and repeat with 10000 nodes and another output path. The last three clock commands replay earlier opening sets with the current engine. Clock matches vary by scheduling and hardware. The validation script replays the recorded moves, verifies results, checks paired openings and verifies the recorded fusion choices. Draws are claimed as soon as available. Games still open after 500 plies count as unfinished.
 
-With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 5.0"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
+With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 6.0"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
 
 ### Earlier single-engine experiments
 
@@ -134,7 +183,7 @@ In the [300-position endgame audit](benchmarks/endgames.csv), every tested confi
 
 ## Credits
 
-Hisn code in this directory uses [GPL-3.0-or-later](LICENSE). It uses [python-chess](https://github.com/niklasf/python-chess) for rules and UCI. The five-piece files are fetched on request from the [Lichess tablebase mirror](https://tablebase.lichess.ovh/tables/standard/) using its [SHA-256 list](https://tablebase.lichess.ovh/tables/standard/sha256). The three- and four-piece Syzygy tables come from its checksum-pinned 1.11.2 source archive. The installers verify official releases before placing binaries locally. This Git project does not bundle the engines or their networks.
+Hisn code in this directory uses [GPL-3.0-or-later](LICENSE). It uses [python-chess](https://github.com/niklasf/python-chess) for rules and UCI. The five-piece and selected six-piece files are fetched on request from the [Lichess tablebase mirror](https://tablebase.lichess.ovh/tables/standard/) using its [SHA-256 list](https://tablebase.lichess.ovh/tables/standard/sha256). The three- and four-piece Syzygy tables come from its checksum-pinned 1.11.2 source archive. The installers verify official releases before placing binaries locally. This Git project does not bundle the engines or their networks.
 
 - [Stockfish development snapshot and contributors](https://github.com/official-stockfish/Stockfish/tree/2f24354ca86b97ebfad8914584080d611c80e1c5)
 - [Stockfish 19 source and contributors](https://github.com/official-stockfish/Stockfish/tree/sf_19)

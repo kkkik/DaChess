@@ -96,7 +96,7 @@ function render(){
   if(!game.can_fuse)$("fusion").value="full";
   $("fusion").querySelector('[value="team"]').disabled=!game.can_fuse;
   $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
-  $("source").textContent=[game.source,game.tables===5?"جداول حتى ٥ قطع مفعّلة":game.tables?"جداول حتى ٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
+  $("source").textContent=[game.source,game.preparing===3?"٣ محركات تحضّر الرد":game.preparing?"تحضير الرد":"",game.six?"جداول حتى ٥ قطع • "+game.six+" فئات من ٦ قطع":game.tables===5?"جداول حتى ٥ قطع مفعّلة":game.tables?"جداول حتى ٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
   const votes=$("votes"); votes.replaceChildren();
   if(game.votes?.length===3){
     game.votes.forEach((m,i)=>{

@@ -62,7 +62,7 @@ def run(args):
         tb = stack.enter_context(chess.syzygy.open_tablebase(str(tables.DIRECTORY)))
         engines = {}
         for name, cmd in [
-            ("hisn5", [sys.executable, str(ROOT / "hisn.py")]),
+            ("hisn6", [sys.executable, str(ROOT / "hisn.py")]),
             ("hisn1", [sys.executable, args.previous]),
             ("sf", executable()),
             ("sf_tables", executable()),

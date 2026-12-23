@@ -1,4 +1,4 @@
-"""Install basic Syzygy tables and probe up to five pieces."""
+"""Install basic Syzygy tables and probe up to six pieces."""
 
 import hashlib
 import io
@@ -69,7 +69,7 @@ def candidates(tb, board, moves):
     """
     if (
         tb is None
-        or board.occupied.bit_count() > 5
+        or board.occupied.bit_count() > 6
         or chess.syzygy.calc_key(board) not in tb.wdl
         or board.castling_rights
         or board.is_repetition(2)

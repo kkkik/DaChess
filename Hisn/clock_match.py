@@ -67,14 +67,17 @@ FRESH = [
 
 
 def pair(args, opening, index):
+    version = getattr(args, "version", "6.0")
+    script = getattr(args, "script", ROOT / "hisn.py")
     with ExitStack() as stack:
         home = stack.enter_context(
             chess.engine.SimpleEngine.popen_uci(
-                [sys.executable, str(ROOT / "hisn.py")], env={**os.environ, "HISN_CLOCK_ONLY": "1"}
+                [sys.executable, str(script)],
+                env={**os.environ, "HISN_CLOCK_ONLY": "1", "HISN_TABLE_LIMIT": "5"},
             )
         )
         away = stack.enter_context(chess.engine.SimpleEngine.popen_uci(executable()))
-        if not home.id["name"].startswith("Hisn 5.0 + Stockfish"):
+        if not home.id["name"].startswith(f"Hisn {version} + Stockfish dev-20261223-2f24354c"):
             raise RuntimeError(home.id)
         if away.id["name"] != "Stockfish 19":
             raise RuntimeError(away.id)
@@ -98,7 +101,7 @@ def pair(args, opening, index):
             names = {side: home.id["name"].split(" + PlentyChess")[0], not side: away.id["name"]}
             remaining = {True: args.seconds, False: args.seconds}
             game.headers.update(
-                Event="Hisn 5.0 clock test",
+                Event=f"Hisn {version} clock test",
                 Date=datetime.date.today().strftime("%Y.%m.%d"),
                 Fusion="offline opening preparation only",
                 Site="Local",

@@ -119,17 +119,19 @@ class Search:
             raise Halt
         self.nodes += 1
 
-    def prove(self, board, moves, plies):
-        """Only checking attacks. Every legal defense must be answered."""
+    def prove(self, board, moves, plies, quiet=False):
+        """A quiet first move may force mate in two. Require every legal defense."""
         self.tick()
         for move in moves:
-            if not board.gives_check(move):
+            if board.gives_check(move) == quiet:
                 continue
             board.push(move)
             try:
                 replies = list(board.legal_moves)
                 if not replies:
-                    return [move]
+                    if board.is_check():
+                        return [move]
+                    continue
                 if (
                     plies < 3
                     or board.can_claim_fifty_moves()
@@ -156,12 +158,14 @@ class Search:
                 board.pop()
         return None
 
-    def solve(self, board, moves, max_plies=5):
+    def solve(self, board, moves, max_plies=5, quiet=False):
         try:
             for depth in range(1, max_plies + 1, 2):
                 line = self.prove(board, moves, depth)
                 if line:
                     return line
+            if quiet and max_plies >= 3:
+                return self.prove(board, moves, 3, quiet=True)
         except Halt:
             pass
         return None

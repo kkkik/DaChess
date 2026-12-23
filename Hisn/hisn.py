@@ -17,6 +17,7 @@ import chess.engine
 import endings
 import fusion
 import repertoire
+import six_tables
 import tables
 from search import Search
 
@@ -137,6 +138,13 @@ def clock(limit, turn):
     return max(0, min(bank * 0.4, bank / (limit.remaining_moves or 30) + (inc or 0) * 0.75) - 0.02)
 
 
+def compact_position(board):
+    """Pawn moves and captures prevent any earlier position from recurring."""
+    if len(board.move_stack) > board.halfmove_clock:
+        return board.copy(stack=board.halfmove_clock)
+    return board
+
+
 def info_line(info, turn):
     parts = ["info"]
     for key in ("depth", "seldepth", "nodes", "nps", "hashfull", "tbhits"):
@@ -169,6 +177,7 @@ class Hisn:
         self.use_book = True
         self.tb = chess.syzygy.open_tablebase(str(tables.DIRECTORY)) if tables.available() else None
         self.coverage = tables.coverage(self.tb)
+        self.six_count = six_tables.attach(self.tb) if os.getenv("HISN_TABLE_LIMIT") != "5" else 0
         self.prediction = None
         self.game = 0
         self.stop = threading.Event()
@@ -205,14 +214,14 @@ class Hisn:
 
     def name(self):
         if not self.sf:
-            return "Hisn 5.0 Solo"
+            return "Hisn 6.0 Solo"
         names = [self.sf.id["name"]]
         if self.panel.ready:
             names.extend(helper.id["name"] for helper in self.panel.others)
-        return "Hisn 5.0 + " + " + ".join(names)
+        return "Hisn 6.0 + " + " + ".join(names)
 
     def prepare_reply(self, board, seconds):
-        """Use a bounded share of the human's turn to warm Stockfish's hash."""
+        """Prepare the predicted reply across the selected engines on the local board."""
         self.cancel_reply()
         if self.sf and not board.is_game_over(claim_draw=True):
             try:
@@ -226,6 +235,8 @@ class Hisn:
                     target.push(self.prediction[1])
                     if target.is_game_over(claim_draw=True):
                         return
+                if self.panel.concurrent:
+                    self.panel.start(target, self.game, min(seconds, 30), self.stop)
                 self.background = self.sf.analysis(
                     target,
                     chess.engine.Limit(time=min(seconds, 30)),
@@ -234,9 +245,13 @@ class Hisn:
                 )
             except (chess.engine.EngineError, OSError, TimeoutError):
                 self.background = None
+                if self.panel.active:
+                    self.panel.collect(())
 
     def cancel_reply(self):
         previous, self.background = self.background, None
+        if self.panel.active:
+            self.panel.collect(())
         if previous is not None:
             try:
                 previous.stop()
@@ -314,6 +329,17 @@ class Hisn:
                 ):
                     emit(f"info tbhits 1 pv {moves[0].uci()}")
                     return moves[0]
+                if (
+                    wdl == 0
+                    and budget <= 0.15
+                    and (limit.white_clock is not None or limit.black_clock is not None)
+                    and not (limit.nodes or limit.depth or limit.mate)
+                ):
+                    # Under pressure, bank time with a verified draw. Prefer a
+                    # capture to reduce material when it preserves the result.
+                    moves.sort(key=board.is_capture, reverse=True)
+                    emit(f"info tbhits 1 pv {moves[0].uci()}")
+                    return moves[0]
             # Spend no speculative proof time on very fast backend searches.
             if (
                 not limit.nodes
@@ -322,9 +348,9 @@ class Hisn:
             ):
                 seconds = min(0.025, 0.025 * budget)
                 proof = Search(self.stop, seconds)
-                line = proof.solve(board, moves, min(5, limit.depth or 5))
+                line = proof.solve(board, moves, min(5, limit.depth or 5), quiet=True)
                 if line:
-                    emit("info string Hisn forced checks")
+                    emit("info string Hisn forced mate")
                     emit(
                         f"info depth {len(line)} score mate {(len(line) + 1) // 2} "
                         f"nodes {proof.nodes} pv " + " ".join(m.uci() for m in line)
@@ -345,7 +371,25 @@ class Hisn:
                         self, board, moves, limit, clock(limit, board.turn), emit, info_line
                     )
                 else:
-                    with self.sf.analysis(board, limit, game=self.game, root_moves=roots) as active:
+                    rapid = (
+                        limit is not None
+                        and limit.time is None
+                        and (limit.white_clock is not None or limit.black_clock is not None)
+                        and not (limit.nodes or limit.depth or limit.mate)
+                        and clock(limit, board.turn) < 0.5
+                    )
+                    flags = (
+                        chess.engine.INFO_BASIC | chess.engine.INFO_SCORE
+                        if rapid
+                        else chess.engine.INFO_ALL
+                    )
+                    with self.sf.analysis(
+                        compact_position(board) if rapid else board,
+                        limit,
+                        game=self.game,
+                        root_moves=roots,
+                        info=flags,
+                    ) as active:
                         self.analysis = active
                         if self.stop.is_set():
                             active.stop()
@@ -356,12 +400,15 @@ class Hisn:
                                     emit(info_line(info, board.turn))
                         reply = active.wait()
                         best = reply.move
-                        if best in moves and reply.ponder:
+                        if not rapid and best in moves and reply.ponder:
                             after = board.copy(stack=False)
                             after.push(best)
                             self.prediction = (after.fen(), reply.ponder)
                         if fast:
-                            emit(info_line(active.info, board.turn))
+                            last = active.info
+                            if rapid and best in moves:
+                                last["pv"] = [best]
+                            emit(info_line(last, board.turn))
                 if best in moves:
                     return best
             except (chess.engine.EngineError, TimeoutError, OSError) as exc:

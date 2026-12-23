@@ -26,13 +26,14 @@ def grade(b, m, tb):
 
 
 def run(path, count, nodes):
+    current = ["hisn6", *COLUMNS[1:]]
     with ExitStack() as stack:
         tb = stack.enter_context(chess.syzygy.open_tablebase(str(tables.DIRECTORY)))
         if tables.coverage(tb) != 5:
             raise RuntimeError("Run five.py before auditing")
         engines = []
         for name, cmd in zip(
-            COLUMNS,
+            current,
             [
                 [sys.executable, str(ROOT / "hisn.py")],
                 search_executable(),
@@ -44,12 +45,12 @@ def run(path, count, nodes):
                 chess.engine.SimpleEngine.popen_uci(cmd, env={**os.environ, "HISN_CLOCK_ONLY": "1"})
             )
             options = {"Threads": 1, "Hash": 16}
-            if name.endswith("_tables") or name == "hisn5":
+            if name.endswith("_tables") or name == "hisn6":
                 options["SyzygyPath"] = str(tables.DIRECTORY)
             if name.startswith("sf19") and e.id["name"] != "Stockfish 19":
                 raise RuntimeError(e.id)
             if (
-                name in ("hisn5", "dev_plain")
+                name in ("hisn6", "dev_plain")
                 and "Stockfish dev-20261223-2f24354c" not in e.id["name"]
             ):
                 raise RuntimeError(e.id)
@@ -59,7 +60,7 @@ def run(path, count, nodes):
             engines.append(e)
         file = stack.enter_context(path.open("x", encoding="utf-8", newline=""))
         writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(["fen", "wdl", "nodes", *COLUMNS])
+        writer.writerow(["fen", "wdl", "nodes", *current])
         for i, (b, value, labels) in enumerate(sample(tb, count, MATERIAL), 1):
             moves = [e.play(b, chess.engine.Limit(nodes=nodes), game=i).move for e in engines]
             assert all(m in labels for m in moves)
@@ -75,6 +76,8 @@ def verify(path, columns=COLUMNS):
     total = 0
     with chess.syzygy.open_tablebase(str(tables.DIRECTORY)) as tb, path.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+        if rows and "hisn6" in rows[0] and columns == COLUMNS:
+            columns = ["hisn6", *COLUMNS[1:]]
         assert len(rows) > 0 and len(rows) % len(MATERIAL) == 0
         for row, (b, value, labels) in zip(
             rows, sample(tb, len(rows) // len(MATERIAL), MATERIAL), strict=True
