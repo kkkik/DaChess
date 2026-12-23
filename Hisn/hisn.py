@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Hisn — standard chess UCI engine, interactive player and FEN analyzer."""
+
+import argparse
+import os
+import shutil
+import sys
+import threading
+from pathlib import Path
+from time import monotonic
+
+import chess
+import chess.engine
+
+import endings
+from search import Search
+
+ROOT = Path(__file__).resolve().parent
+DEFAULT_THREADS = min(4, os.cpu_count() or 1)
+
+
+def executable():
+    if os.getenv("HISN_STOCKFISH"):
+        return os.environ["HISN_STOCKFISH"]
+    local = ROOT / "bin" / ("stockfish.exe" if os.name == "nt" else "stockfish")
+    if local.is_file():
+        return str(local)
+    return shutil.which("stockfish") or (
+        "/usr/games/stockfish" if Path("/usr/games/stockfish").is_file() else None
+    )
+
+
+def position(tokens):
+    split = tokens.index("moves") if "moves" in tokens else len(tokens)
+    if tokens[:split] == ["startpos"]:
+        board = chess.Board()
+    elif tokens[:1] == ["fen"]:
+        board = chess.Board(" ".join(tokens[1:split]))
+    else:
+        raise ValueError("Expected startpos or fen")
+    if not board.is_valid():
+        raise ValueError("Invalid standard chess position")
+    for code in tokens[split + 1 :]:
+        if not board.push_uci(code):
+            raise ValueError("Null move in game")
+    return board
+
+
+def limits(tokens, board):
+    args, roots = {}, None
+    fields = {
+        "wtime": "white_clock",
+        "btime": "black_clock",
+        "winc": "white_inc",
+        "binc": "black_inc",
+        "movetime": "time",
+        "nodes": "nodes",
+        "depth": "depth",
+        "mate": "mate",
+        "movestogo": "remaining_moves",
+    }
+    i = 0
+    while i < len(tokens):
+        key = tokens[i]
+        i += 1
+        if key == "searchmoves":
+            roots = []
+            while i < len(tokens) and tokens[i] not in fields and tokens[i] != "infinite":
+                move = board.parse_uci(tokens[i])
+                if not move:
+                    raise ValueError("Invalid search move")
+                roots.append(move)
+                i += 1
+        elif key in fields:
+            n = max(0, int(tokens[i]))
+            i += 1
+            args[fields[key]] = n / 1000 if key.endswith(("time", "inc")) else max(1, n)
+    limit = chess.engine.Limit(**args) if args and "infinite" not in tokens else None
+    return limit, roots
+
+
+def clock(limit, turn):
+    if limit is None:
+        return float("inf")
+    if limit.time is not None:
+        return limit.time
+    bank = limit.white_clock if turn else limit.black_clock
+    inc = limit.white_inc if turn else limit.black_inc
+    if bank is None:
+        return float("inf")
+    return max(0, min(bank * 0.4, bank / (limit.remaining_moves or 30) + (inc or 0) * 0.75) - 0.02)
+
+
+def info_line(info, turn):
+    parts = ["info"]
+    for key in ("depth", "seldepth", "nodes", "nps", "hashfull", "tbhits"):
+        if key in info:
+            parts.extend([key, str(info[key])])
+    if "time" in info:
+        parts.extend(["time", str(round(1000 * info["time"]))])
+    if "score" in info:
+        score = info["score"].pov(turn)
+        parts.extend(
+            [
+                "score",
+                "mate" if score.is_mate() else "cp",
+                str(score.mate() if score.is_mate() else score.score()),
+            ]
+        )
+        for key in ("lowerbound", "upperbound"):
+            if info.get(key):
+                parts.append(key)
+    if info.get("pv"):
+        parts.append("pv")
+        parts.extend(m.uci() for m in info["pv"])
+    return " ".join(parts)
+
+
+class Hisn:
+    def __init__(self, solo=False, threads=DEFAULT_THREADS, memory=128):
+        self.sf = None
+        self.game = 0
+        self.stop = threading.Event()
+        self.analysis = None
+        self.worker = None
+        self.board = chess.Board()
+        self.error = ""
+        path = None if solo else executable()
+        if path:
+            try:
+                self.sf = chess.engine.SimpleEngine.popen_uci(path)
+                self.sf.configure(
+                    {
+                        "Threads": threads,
+                        "Hash": memory,
+                        "Skill Level": 20,
+                        "UCI_LimitStrength": False,
+                        "Move Overhead": 25,
+                    }
+                )
+                self.sf.ping()
+            except (OSError, chess.engine.EngineError, TimeoutError) as exc:
+                self.error = str(exc)
+                if self.sf:
+                    self.sf.close()
+                self.sf = None
+
+    def name(self):
+        return "Hisn 1.0 + " + self.sf.id["name"] if self.sf else "Hisn 1.0 Solo"
+
+    def finish(self):
+        self.stop.set()
+        active = self.analysis
+        if active:
+            try:
+                active.stop()
+            except chess.engine.EngineError:
+                pass
+        if self.worker:
+            self.worker.join()
+            self.worker = None
+
+    def close(self):
+        self.finish()
+        if self.sf:
+            self.sf.close()
+
+    def choose(self, board, limit, roots, emit):
+        start = monotonic()
+        moves = list(board.legal_moves) if roots is None else roots
+        if not moves or board.is_game_over():
+            return None
+        budget = clock(limit, board.turn)
+        if limit is not None:
+            exact = endings.solve(board, moves)
+            if exact:
+                move, distance = exact
+                score = (
+                    "cp 0"
+                    if not distance
+                    else f"mate {(distance + 1) // 2 if distance > 0 else distance // 2}"
+                )
+                emit("info string Hisn exact endgame")
+                emit(f"info score {score} tbhits 1 pv {move.uci()}")
+                return move
+            # Respect fixed-node tests. The tactical pass is charged to timed searches.
+            if not limit.nodes and budget >= 0.08:
+                seconds = min(0.025, 0.025 * budget)
+                proof = Search(self.stop, seconds)
+                line = proof.solve(board, moves, min(5, limit.depth or 5))
+                if line:
+                    emit("info string Hisn forced checks")
+                    emit(
+                        f"info depth {len(line)} score mate {(len(line) + 1) // 2} "
+                        f"nodes {proof.nodes} pv " + " ".join(m.uci() for m in line)
+                    )
+                    return line[0]
+        if self.sf and not self.stop.is_set():
+            if limit is not None:
+                elapsed = monotonic() - start
+                if limit.time is not None:
+                    limit.time = max(0.001, limit.time - elapsed)
+                field = "white_clock" if board.turn else "black_clock"
+                if getattr(limit, field) is not None:
+                    setattr(limit, field, max(0.001, getattr(limit, field) - elapsed))
+            try:
+                with self.sf.analysis(board, limit, game=self.game, root_moves=roots) as active:
+                    self.analysis = active
+                    if self.stop.is_set():
+                        active.stop()
+                    for info in active:
+                        if "depth" in info or "score" in info:
+                            emit(info_line(info, board.turn))
+                    best = active.wait().move
+                    if best in moves:
+                        return best
+            except (chess.engine.EngineError, TimeoutError, OSError) as exc:
+                emit(f"info string Stockfish unavailable, switching to Solo: {exc}")
+                self.sf.close()
+                self.sf = None
+            finally:
+                self.analysis = None
+        search = Search(
+            self.stop, max(0, budget - (monotonic() - start)), limit.nodes if limit else None
+        )
+        depth = (limit.depth or (2 * limit.mate if limit.mate else 100)) if limit else 100
+        return search.choose(board, moves, depth, emit)
+
+    def run_search(self, board, limit, roots):
+        try:
+            move = self.choose(board, limit, roots, send)
+        except (ValueError, RuntimeError, OSError, IndexError, KeyError) as exc:
+            send(f"info string Search failed: {exc}")
+            move = next(iter(board.legal_moves if roots is None else roots), None)
+        if limit is None:
+            self.stop.wait()
+        send("bestmove " + (move.uci() if move else "0000"))
+
+    def uci(self):
+        for raw in sys.stdin:
+            words = raw.strip().split()
+            if not words:
+                continue
+            cmd, args = words[0], words[1:]
+            try:
+                if cmd == "uci":
+                    send("id name " + self.name())
+                    send("id author Hisn contributors")
+                    if self.sf:
+                        send(
+                            f"option name Threads type spin default {DEFAULT_THREADS} min 1 max 128"
+                        )
+                        send("option name Hash type spin default 128 min 1 max 16384")
+                        send("option name SyzygyPath type string default <empty>")
+                        send("option name Move Overhead type spin default 25 min 0 max 5000")
+                        send("option name Clear Hash type button")
+                    else:
+                        send("info string Solo is much weaker. Run install.py. " + self.error)
+                    send("uciok")
+                elif cmd == "isready":
+                    if self.sf and not (self.worker and self.worker.is_alive()):
+                        self.sf.ping()
+                    send("readyok")
+                elif cmd == "quit":
+                    break
+                elif cmd in ("position", "stop", "go", "ucinewgame", "setoption"):
+                    self.finish()
+                    if cmd == "ucinewgame":
+                        self.game += 1
+                        self.board = chess.Board()
+                    elif cmd == "setoption" and self.sf:
+                        split = args.index("value") if "value" in args else len(args)
+                        key = " ".join(args[1:split])
+                        if key.lower() in (
+                            "threads",
+                            "hash",
+                            "syzygypath",
+                            "move overhead",
+                            "clear hash",
+                        ):
+                            self.sf.configure({key: " ".join(args[split + 1 :]) or None})
+                    elif cmd == "position":
+                        self.board = None
+                        self.board = position(args)
+                    elif cmd == "go":
+                        if self.board is None:
+                            raise ValueError("Position rejected")
+                        limit, roots = limits(args, self.board)
+                        self.stop.clear()
+                        self.worker = threading.Thread(
+                            target=self.run_search, args=(self.board.copy(), limit, roots)
+                        )
+                        self.worker.start()
+            except (ValueError, IndexError, chess.engine.EngineError) as exc:
+                send(f"info string {exc}")
+                if cmd == "go":
+                    send("bestmove 0000")
+
+
+def send(line):
+    print(line, flush=True)
+
+
+def play(engine, args):
+    board = position(["fen", *args.fen.split()])
+    human = args.play == "white"
+    print(engine.name())
+    if not engine.sf:
+        print("وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.", engine.error)
+    while True:
+        if args.play:
+            print(board.unicode(borders=True, orientation=human))
+        if board.is_game_over(claim_draw=True):
+            print(board.result(claim_draw=True))
+            break
+        if args.play and board.turn == human:
+            try:
+                code = input("نقلتك (e4 أو e2e4، للخروج quit) > ").strip()
+                if code == "quit":
+                    break
+                move = board.parse_san(code)
+                if not move:
+                    raise ValueError()
+                board.push(move)
+            except ValueError:
+                print("نقلة غير قانونية")
+            except EOFError:
+                break
+        else:
+            move = engine.choose(
+                board,
+                chess.engine.Limit(time=args.seconds),
+                None,
+                (lambda _: None) if args.play else send,
+            )
+            print("حِصن", board.san(move), move.uci())
+            if not args.play:
+                break
+            board.push(move)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--solo", action="store_true", help="Disable Stockfish")
+    parser.add_argument("--play", choices=["white", "black"], help="Your color")
+    parser.add_argument("--fen", help="Analyze a FEN or set the initial position")
+    parser.add_argument("--seconds", type=float, default=5)
+    args = parser.parse_args()
+    if not 0 < args.seconds <= 86400:
+        parser.error("Expected 0 < seconds <= 86400")
+    engine = Hisn(args.solo)
+    try:
+        if args.play or args.fen:
+            args.fen = args.fen or chess.STARTING_FEN
+            play(engine, args)
+        else:
+            engine.uci()
+    finally:
+        engine.close()

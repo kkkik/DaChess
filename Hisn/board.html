@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حِصن • شطرنج</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101c20;color:#f5f0df;font:16px/1.6 Tahoma,Arial,sans-serif}
+main{width:min(100% - 32px,1000px);margin:4vh auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:36px;line-height:1.5}
+header{margin-bottom:22px}
+small,#id{color:#a1bdb9}
+#id{font:13px monospace}
+section{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:32px;align-items:start;direction:ltr}
+aside{direction:rtl;background:#1a2b30;border:1px solid #2e4144;padding:20px;border-radius:15px}
+button,select{font:inherit;color:inherit;background:#294147;border:0;padding:9px 12px;border-radius:8px;cursor:pointer;touch-action:manipulation}
+button:hover,select:hover{filter:brightness(1.13)}
+button:disabled{cursor:default;opacity:.52}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:9px;direction:ltr;container-type:inline-size;box-shadow:0 8px 30px #0003}
+.sq{position:relative;background:#e9dfc6;border-radius:0;padding:0;font:10cqw/1 'DejaVu Sans','Segoe UI Symbol','Apple Symbols',serif;color:#142127;display:grid;place-items:center;user-select:none}
+.dark{background:#65958a}
+.white{color:#fffdf3;text-shadow:0 2px 1px #0006;-webkit-text-stroke:.22cqw #172629}
+.last{box-shadow:inset 0 0 0 7cqw #efc04b70}
+.pick{background:#f5bc53}
+.target:after{content:"";position:absolute;width:25%;height:25%;background:#123a38a0;border-radius:50%}
+.capture:after{width:83%;height:83%;background:none;border:.55cqw solid #123a38aa}
+.sq i,.sq b{position:absolute;font:700 1.8cqw/1 sans-serif;text-shadow:none;-webkit-text-stroke:0;color:#20443d}
+.dark i,.dark b{color:#fff}
+.sq i{bottom:3%;right:5%}.sq b{top:4%;left:5%}
+#status{margin:0 0 15px;color:#ffcd74;font-size:20px}
+#moves{direction:ltr;display:grid;grid-template-columns:1fr 2fr 2fr;max-height:180px;overflow:auto;gap:4px;font:16px/1.8 monospace;margin:12px 0}
+#moves span:nth-child(3n+1){color:#8ba8a5}
+#new{background:#f3c46e;color:#122329;font-weight:bold;flex:1}
+label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+hr{border:0;border-top:1px solid #395056;margin:16px 0}
+dialog{background:#1a2b30;color:white;border:none;border-radius:12px}
+dialog button{font-size:35px;margin:3px}
+dialog::backdrop{background:#06121595}
+@media(max-width:760px){main{width:min(100% - 20px,530px);margin:12px auto}section{grid-template-columns:1fr;gap:14px}
+header{margin-bottom:10px}aside{padding:14px}#moves{max-height:88px}#id{max-width:52%;text-align:left;font-size:11px}
+h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
+</style>
+<main>
+<header><h1>♜ حِصن</h1><span id="id" dir="ltr"></span></header>
+<section>
+<div id="grid" aria-label="رقعة الشطرنج"></div>
+<aside>
+<h2 id="status" aria-live="polite">تحميل الرقعة…</h2>
+<label>وقت حِصن لكل نقلة<select id="time">
+<option value="1">ثانية</option><option value="5" selected>٥ ثوانٍ</option>
+<option value="15">١٥ ثانية</option><option value="30">٣٠ ثانية</option></select></label>
+<label>لونك بالمباراة الجديدة<select id="color"><option value="w">الأبيض</option><option value="b">الأسود</option></select></label>
+<div class="row"><button id="new">مباراة جديدة</button><button id="undo">تراجع</button></div>
+<hr>
+<div class="row"><strong>النقلات</strong><small id="depth"></small></div>
+<div id="moves"></div>
+<small id="tip">اضغط على القطعة ثم على المربّع المطلوب.</small>
+</aside>
+</section>
+</main>
+<dialog id="promote"><div>اختر قطعة الترقية</div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const glyph={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+const result={"1-0":"فاز الأبيض","0-1":"فاز الأسود","1/2-1/2":"تعادل"};
+let game, human="w", selected="", busy=false;
+function render(){
+  const grid=$("grid"), last=game.moves.at(-1)||"";
+  grid.replaceChildren();
+  for(let i=0;i<64;i++){
+    const n=human==="w"?i:63-i, x=n%8, y=Math.floor(n/8), file="abcdefgh"[x], rank=8-y;
+    const s=file+rank, p=game.pieces[s], btn=document.createElement("button");
+    btn.dataset.sq=s; btn.setAttribute("aria-label",s+" "+(p||""));
+    btn.className="sq"+((x+y)%2?" dark":"");
+    if(p){btn.textContent=glyph[p.toLowerCase()];if(p===p.toUpperCase())btn.classList.add("white")}
+    if(last.slice(0,2)===s||last.slice(2,4)===s)btn.classList.add("last");
+    if(selected===s)btn.classList.add("pick");
+    if(selected&&game.legal.some(m=>m.startsWith(selected+s))){
+      btn.classList.add("target"); if(p)btn.classList.add("capture");
+    }
+    if(i>=56)btn.appendChild(document.createElement("i")).textContent=file;
+    if(i%8===0)btn.appendChild(document.createElement("b")).textContent=rank;
+    btn.onclick=()=>pick(s);grid.append(btn);
+  }
+  $("id").textContent=game.engine;
+  $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
+  $("status").textContent=result[game.result]||(game.turn===human?(game.check?"دورك • كش":"دورك"):"حِصن يفكّر…");
+  const log=$("moves");log.replaceChildren();
+  game.san.forEach((m,i)=>{
+    if(i%2===0)log.appendChild(document.createElement("span")).textContent=(1+i/2)+".";
+    log.appendChild(document.createElement("span")).textContent=m;
+  });
+  log.scrollTop=log.scrollHeight;
+  $("depth").textContent=game.depth?"عمق البحث "+game.depth:"";
+}
+async function update(moves){
+  if(busy)return;
+  selected="";busy=true;$("new").disabled=$("undo").disabled=true;
+  async function get(think){
+    const r=await fetch("/game",{method:"POST",headers:{"Content-Type":"application/json","X-Hisn":"__TOKEN__"},
+      body:JSON.stringify({moves,think,seconds:+$("time").value})});
+    if(!r.ok)throw Error(r.status);
+    game=await r.json();render();
+  }
+  try{
+    await get(false);
+    if(game.result==="*"&&game.turn!==human)await get(true);
+  }catch(e){$("status").textContent="تعذّر الاتصال. أعد تشغيل الرقعة."}
+  finally{busy=false;$("new").disabled=false;$("undo").disabled=!game||game.moves.length<2}
+}
+function pick(s){
+  if(busy||game.turn!==human||game.result!=="*")return;
+  const choices=selected?game.legal.filter(m=>m.startsWith(selected+s)):[];
+  if(choices.length===1)return update([...game.moves,choices[0]]);
+  if(choices.length>1){
+    const d=$("promote");d.querySelectorAll("button").forEach(b=>b.remove());
+    for(const m of choices){
+      const btn=d.appendChild(document.createElement("button"));btn.textContent=glyph[m[4]];
+      btn.onclick=()=>{d.close();update([...game.moves,m])}
+    }
+    return d.showModal();
+  }
+  selected=selected!==s&&game.legal.some(m=>m.startsWith(s))?s:"";render();
+}
+$("new").onclick=()=>{human=$("color").value;update([])};
+$("undo").onclick=()=>update(game.moves.slice(0,game.turn===human?-2:-1));
+update([]);
+</script>
+</html>

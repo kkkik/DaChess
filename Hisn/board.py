@@ -1,0 +1,110 @@
+"""Serve one private game board on loopback. No external services or assets."""
+
+import json
+import secrets
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import chess
+import chess.engine
+
+from hisn import ROOT, Hisn, position
+
+
+def state(engine, request):
+    moves = request["moves"]
+    if not isinstance(moves, list) or len(moves) > 1200:
+        raise ValueError("Invalid move list")
+    b = position(["startpos", "moves", *moves])
+    seconds = int(request["seconds"])
+    if seconds not in (1, 5, 15, 30):
+        raise ValueError("Invalid time")
+    info = {}
+    if request.get("think") and not b.is_game_over(claim_draw=True):
+
+        def report(line):
+            if line.startswith("info depth"):
+                info["depth"] = int(line.split()[2])
+
+        move = engine.choose(b, chess.engine.Limit(time=seconds), None, report)
+        b.push(move)
+    history = b.root()
+    san = []
+    for move in b.move_stack:
+        san.append(history.san(move))
+        history.push(move)
+    return dict(
+        engine=engine.name(),
+        turn="w" if b.turn else "b",
+        pieces={chess.square_name(k): v.symbol() for k, v in b.piece_map().items()},
+        legal=[m.uci() for m in b.legal_moves],
+        moves=[m.uci() for m in b.move_stack],
+        san=san,
+        result=b.result(claim_draw=True),
+        check=b.is_check(),
+        **info,
+    )
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, body, content_type):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != "/" or self.headers.get("Host") != self.server.host:
+            return self.send_error(404)
+        self.reply(self.server.page, "text/html")
+
+    def do_POST(self):
+        if (
+            self.path != "/game"
+            or self.headers.get("Host") != self.server.host
+            or self.headers.get("X-Hisn") != self.server.token
+        ):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 16000:
+                raise ValueError()
+            request = json.loads(self.rfile.read(size))
+            result = state(self.server.engine, request)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return self.send_error(400)
+        self.reply(json.dumps(result).encode(), "application/json")
+
+    def log_message(self, *args):
+        pass
+
+
+def serve(engine):
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server.engine = engine
+    server.host = f"127.0.0.1:{server.server_port}"
+    server.token = secrets.token_hex(24)
+    server.page = (
+        (ROOT / "board.html")
+        .read_text(encoding="utf-8")
+        .replace("__TOKEN__", server.token)
+        .encode()
+    )
+    return server
+
+
+if __name__ == "__main__":
+    engine = Hisn()
+    try:
+        with serve(engine) as server:
+            url = "http://" + server.host + "/"
+            print(engine.name(), url, flush=True)
+            webbrowser.open(url)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        engine.close()
