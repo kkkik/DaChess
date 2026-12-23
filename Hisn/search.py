@@ -17,27 +17,65 @@ def priority(board, move):
     )
 
 
+# Piece-square terms share White's orientation. Precompute the passed pawn
+# cones and king shields once, outside the search.
+CENTER = [
+    int(7 - abs(chess.square_file(sq) - 3.5) - abs(chess.square_rank(sq) - 3.5))
+    for sq in chess.SQUARES
+]
+ADJACENT = [
+    ((chess.BB_FILES[f - 1] if f else 0) | (chess.BB_FILES[f + 1] if f < 7 else 0))
+    for f in range(8)
+]
+PASSED = {
+    side: [
+        sum(chess.BB_RANKS[r] for r in range(8) if (r > sq // 8 if side else r < sq // 8))
+        & (ADJACENT[sq % 8] | chess.BB_FILES[sq % 8])
+        for sq in chess.SQUARES
+    ]
+    for side in chess.COLORS
+}
+
+
 def evaluate(board):
     total = 0
+    endgame = not board.queens and (board.rooks | board.knights | board.bishops).bit_count() <= 4
     for side in chess.COLORS:
+        us = board.occupied_co[side]
+        pawns = board.pawns & us
+        enemy_pawns = board.pawns & ~us
         score = 0
         for kind in chess.PIECE_TYPES:
-            for sq in board.pieces(kind, side):
-                file, rank = chess.square_file(sq), chess.square_rank(sq)
-                center = 7 - abs(file - 3.5) - abs(rank - 3.5)
+            for sq in chess.scan_forward(board.pieces_mask(kind, side)):
+                file, rank = sq % 8, sq // 8
+                center = CENTER[sq]
                 advance = rank if side else 7 - rank
                 score += VALUE[kind]
                 if kind == chess.PAWN:
-                    score += 6 * advance + 2 * center
+                    score += 4 * advance + 3 * center
+                    if not pawns & ADJACENT[file]:
+                        score -= 12
+                    if (pawns & chess.BB_FILES[file]).bit_count() > 1:
+                        score -= 9
+                    if not enemy_pawns & PASSED[side][sq]:
+                        score += (0, 5, 9, 16, 28, 55, 100, 0)[advance]
                 elif kind == chess.KING:
-                    score += 5 * center if board.occupied.bit_count() < 10 else -6 * center
+                    if endgame:
+                        score += 8 * center
+                    else:
+                        score -= 7 * center
+                        score += 10 * (chess.BB_PAWN_ATTACKS[side][sq] & pawns).bit_count()
+                        if advance == 0 and file in (1, 2, 6):
+                            score += 22
                 else:
+                    if kind == chess.ROOK and not pawns & chess.BB_FILES[file]:
+                        score += 10 if enemy_pawns & chess.BB_FILES[file] else 20
                     score += (7 if kind == chess.KNIGHT else 2) * center
-                    score += 2 * (board.attacks_mask(sq) & ~board.occupied_co[side]).bit_count()
-        if len(board.pieces(chess.BISHOP, side)) >= 2:
+                    score += 2 * (board.attacks_mask(sq) & ~us).bit_count()
+        if (board.bishops & us).bit_count() >= 2:
             score += 30
         total += score if side == board.turn else -score
-    return int(total)
+    return total
 
 
 class Halt(Exception):
@@ -50,6 +88,27 @@ class Search:
         self.deadline = monotonic() + seconds
         self.limit = nodes
         self.nodes = 0
+        self.best_moves = {}
+        self.killers = {}
+        self.history = {}
+        self.static = {}
+
+    def static_score(self, board, key):
+        value = self.static.get(key)
+        if value is None:
+            value = evaluate(board)
+            if len(self.static) < 32768:
+                self.static[key] = value
+        return value
+
+    def order(self, board, move, ply, preferred):
+        if move == preferred:
+            return 1000000
+        if board.is_capture(move) or move.promotion:
+            return 100000 + priority(board, move)
+        if move == self.killers.get(ply):
+            return 50000
+        return self.history.get((board.turn, move), 0)
 
     def tick(self):
         if (
@@ -117,29 +176,45 @@ class Search:
             board.is_insufficient_material() or board.is_fifty_moves() or board.is_repetition(3)
         ):
             return 0, []
+        # Cache static values and preferred moves, never history-dependent draw scores.
+        key = board._transposition_key()
         best, line = -MATE, []
         if depth <= 0:
             if depth <= -6:
-                return evaluate(board), []
+                return self.static_score(board, key), []
             if not checked:
-                best = evaluate(board)
+                best = self.static_score(board, key)
                 alpha = max(alpha, best)
                 if alpha >= beta:
                     return best, []
                 moves = [m for m in moves if m.promotion or board.is_capture(m)]
         if roots is None:
-            moves.sort(key=lambda m: priority(board, m), reverse=True)
-        for move in moves:
+            preferred = self.best_moves.get(key)
+            moves.sort(key=lambda m: self.order(board, m, ply, preferred), reverse=True)
+        for index, move in enumerate(moves):
             board.push(move)
             try:
-                child, pv = self.negamax(board, depth - 1, -beta, -alpha, ply + 1)
+                # Principal variation search. Re-search any improving scout
+                # inside the window so a bound is never treated as an exact score.
+                if index and depth > 1 and alpha + 1 < beta:
+                    child, pv = self.negamax(board, depth - 1, -alpha - 1, -alpha, ply + 1)
+                    if alpha < -child < beta:
+                        child, pv = self.negamax(board, depth - 1, -beta, -alpha, ply + 1)
+                else:
+                    child, pv = self.negamax(board, depth - 1, -beta, -alpha, ply + 1)
             finally:
                 board.pop()
             if -child > best:
                 best, line = -child, [move, *pv]
             alpha = max(alpha, best)
             if alpha >= beta:
+                if depth > 0 and not (move.promotion or board.is_capture(move)):
+                    self.killers[ply] = move
+                    hkey = board.turn, move
+                    self.history[hkey] = min(40000, self.history.get(hkey, 0) + depth * depth)
                 break
+        if line and depth > 0 and len(self.best_moves) < 32768:
+            self.best_moves[key] = line[0]
         return best, line
 
     def choose(self, board, moves, depth, emit):

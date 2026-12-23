@@ -17,17 +17,34 @@ def state(engine, request):
         raise ValueError("Invalid move list")
     b = position(["startpos", "moves", *moves])
     seconds = int(request["seconds"])
-    if seconds not in (1, 5, 15, 30):
+    if seconds not in (1, 5, 15, 30, 60):
         raise ValueError("Invalid time")
-    info = {}
+    engine.cancel_reply()
+    info = {"tables": bool(engine.tb)}
     if request.get("think") and not b.is_game_over(claim_draw=True):
 
         def report(line):
             if line.startswith("info depth"):
                 info["depth"] = int(line.split()[2])
+            elif line.startswith("info string Hisn fusion"):
+                info["source"] = "مقارنة مباشرة" if "verified" in line else "تحليل ثلاثي"
+                if len(line.split()) == 9:
+                    info["votes"] = line.split()[4:7]
+            elif line.startswith("info string Hisn review"):
+                info["source"] = "نقلة من مراجعة سابقة"
+                info["depth"] = int(line.split()[-1])
+            elif line.startswith("info string Hisn opening book"):
+                info["source"] = "افتتاحية مدروسة"
+                info["depth"] = int(line.split()[-1])
+            elif line.startswith(("info string Hisn Syzygy", "info string Hisn exact")):
+                info["source"] = "جدول النهايات"
+            elif line.startswith("info string Hisn forced"):
+                info["source"] = "مات إجباري"
 
         move = engine.choose(b, chess.engine.Limit(time=seconds), None, report)
         b.push(move)
+        if request.get("prepare") is True:
+            engine.prepare_reply(b, seconds)
     history = b.root()
     san = []
     for move in b.move_stack:

@@ -11,6 +11,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import tables
 from endings import ROOT
 
 RELEASE = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
@@ -73,3 +74,9 @@ if __name__ == "__main__":
     print("Installing Stockfish 19 from", RELEASE + name)
     with urllib.request.urlopen(RELEASE + name, timeout=90) as source:
         print(install(name, source))
+    try:
+        tables.fetch()
+    except (OSError, ValueError, tarfile.TarError) as exc:
+        print(
+            f"Stockfish installed. Optional tables unavailable ({exc}). Retry with python tables.py."
+        )

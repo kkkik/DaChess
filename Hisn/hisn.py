@@ -2,6 +2,8 @@
 """Hisn — standard chess UCI engine, interactive player and FEN analyzer."""
 
 import argparse
+import copy
+import logging
 import os
 import shutil
 import sys
@@ -13,10 +15,29 @@ import chess
 import chess.engine
 
 import endings
+import fusion
+import repertoire
+import tables
 from search import Search
 
+
+# Engines sometimes announce thread counts or table discovery after readyok.
+# Suppress only these out-of-search diagnostics on the terminal.
+def diagnostic_filter(record):
+    message = record.getMessage()
+    return not (
+        "Unexpected engine output: 'info string " in message
+        and any(
+            term in message
+            for term in ("Using ", "Found ", "Loaded Syzygy", "set Hash", "set MoveOverhead")
+        )
+    )
+
+
+logging.getLogger("chess.engine").addFilter(diagnostic_filter)
+
 ROOT = Path(__file__).resolve().parent
-DEFAULT_THREADS = min(4, os.cpu_count() or 1)
+DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 
 
 def executable():
@@ -117,8 +138,11 @@ def info_line(info, turn):
 
 
 class Hisn:
-    def __init__(self, solo=False, threads=DEFAULT_THREADS, memory=128):
+    def __init__(self, solo=False, threads=DEFAULT_THREADS, memory=256):
         self.sf = None
+        self.background = None
+        self.use_book = True
+        self.tb = chess.syzygy.open_tablebase(str(tables.DIRECTORY)) if tables.available() else None
         self.game = 0
         self.stop = threading.Event()
         self.analysis = None
@@ -138,6 +162,8 @@ class Hisn:
                         "Move Overhead": 25,
                     }
                 )
+                if self.tb and "SyzygyPath" in self.sf.options:
+                    self.sf.configure({"SyzygyPath": str(tables.DIRECTORY)})
                 self.sf.ping()
             except (OSError, chess.engine.EngineError, TimeoutError) as exc:
                 self.error = str(exc)
@@ -145,11 +171,42 @@ class Hisn:
                     self.sf.close()
                 self.sf = None
 
+        self.panel = fusion.Panel(self.sf, threads, memory, tables.DIRECTORY if self.tb else None)
+
     def name(self):
-        return "Hisn 1.0 + " + self.sf.id["name"] if self.sf else "Hisn 1.0 Solo"
+        if not self.sf:
+            return "Hisn 3.0 Solo"
+        names = [self.sf.id["name"]]
+        if self.panel.ready:
+            names.extend(helper.id["name"] for helper in self.panel.others)
+        return "Hisn 3.0 + " + " + ".join(names)
+
+    def prepare_reply(self, board, seconds):
+        """Use a bounded share of the human's turn to warm Stockfish's hash."""
+        self.cancel_reply()
+        if self.sf and not board.is_game_over(claim_draw=True):
+            try:
+                self.background = self.sf.analysis(
+                    board.copy(),
+                    chess.engine.Limit(time=min(seconds, 30)),
+                    game=self.game,
+                    info=chess.engine.INFO_NONE,
+                )
+            except (chess.engine.EngineError, OSError, TimeoutError):
+                self.background = None
+
+    def cancel_reply(self):
+        previous, self.background = self.background, None
+        if previous is not None:
+            try:
+                previous.stop()
+                previous.wait()
+            except (chess.engine.EngineError, OSError, TimeoutError):
+                pass
 
     def finish(self):
         self.stop.set()
+        self.panel.stop()
         active = self.analysis
         if active:
             try:
@@ -161,12 +218,18 @@ class Hisn:
             self.worker = None
 
     def close(self):
+        self.cancel_reply()
         self.finish()
+        self.panel.close()
+        if self.tb:
+            self.tb.close()
         if self.sf:
             self.sf.close()
 
     def choose(self, board, limit, roots, emit):
         start = monotonic()
+        self.cancel_reply()
+        limit = copy.copy(limit)
         moves = list(board.legal_moves) if roots is None else roots
         if not moves or board.is_game_over():
             return None
@@ -183,8 +246,24 @@ class Hisn:
                 emit("info string Hisn exact endgame")
                 emit(f"info score {score} tbhits 1 pv {move.uci()}")
                 return move
-            # Respect fixed-node tests. The tactical pass is charged to timed searches.
-            if not limit.nodes and budget >= 0.08:
+            if self.use_book:
+                entry = repertoire.lookup(board, limit, budget, moves, solo=not self.sf)
+                if entry:
+                    move, record = entry
+                    source = "review" if "played" in record else "opening book"
+                    emit(f"info string Hisn {source} depth {record['depth']}")
+                    emit(f"info score cp {record['cp']} pv {move.uci()}")
+                    return move
+            solved = tables.candidates(self.tb, board, moves)
+            if solved:
+                moves, wdl = solved
+                roots = moves
+                emit(f"info string Hisn Syzygy WDL {wdl}")
+                if len(moves) == 1:
+                    emit(f"info tbhits 1 pv {moves[0].uci()}")
+                    return moves[0]
+            # Spend no speculative proof time on very fast backend searches.
+            if not limit.nodes and budget >= (0.3 if self.sf else 0.08):
                 seconds = min(0.025, 0.025 * budget)
                 proof = Search(self.stop, seconds)
                 line = proof.solve(board, moves, min(5, limit.depth or 5))
@@ -204,16 +283,21 @@ class Hisn:
                 if getattr(limit, field) is not None:
                     setattr(limit, field, max(0.001, getattr(limit, field) - elapsed))
             try:
-                with self.sf.analysis(board, limit, game=self.game, root_moves=roots) as active:
-                    self.analysis = active
-                    if self.stop.is_set():
-                        active.stop()
-                    for info in active:
-                        if "depth" in info or "score" in info:
-                            emit(info_line(info, board.turn))
-                    best = active.wait().move
-                    if best in moves:
-                        return best
+                if limit is not None and roots is None and self.panel.ready:
+                    best = fusion.search(
+                        self, board, moves, limit, clock(limit, board.turn), emit, info_line
+                    )
+                else:
+                    with self.sf.analysis(board, limit, game=self.game, root_moves=roots) as active:
+                        self.analysis = active
+                        if self.stop.is_set():
+                            active.stop()
+                        for info in active:
+                            if "depth" in info or "score" in info:
+                                emit(info_line(info, board.turn))
+                        best = active.wait().move
+                if best in moves:
+                    return best
             except (chess.engine.EngineError, TimeoutError, OSError) as exc:
                 emit(f"info string Stockfish unavailable, switching to Solo: {exc}")
                 self.sf.close()
@@ -246,11 +330,14 @@ class Hisn:
                 if cmd == "uci":
                     send("id name " + self.name())
                     send("id author Hisn contributors")
+                    if self.panel.others:
+                        send("option name Fusion type check default true")
+                    send("option name OwnBook type check default true")
                     if self.sf:
                         send(
                             f"option name Threads type spin default {DEFAULT_THREADS} min 1 max 128"
                         )
-                        send("option name Hash type spin default 128 min 1 max 16384")
+                        send("option name Hash type spin default 256 min 1 max 16384")
                         send("option name SyzygyPath type string default <empty>")
                         send("option name Move Overhead type spin default 25 min 0 max 5000")
                         send("option name Clear Hash type button")
@@ -268,17 +355,20 @@ class Hisn:
                     if cmd == "ucinewgame":
                         self.game += 1
                         self.board = chess.Board()
-                    elif cmd == "setoption" and self.sf:
+                    elif cmd == "setoption":
                         split = args.index("value") if "value" in args else len(args)
                         key = " ".join(args[1:split])
-                        if key.lower() in (
+                        if key.lower() == "ownbook":
+                            self.use_book = args[split + 1].lower() == "true"
+                        elif self.sf and key.lower() in (
+                            "fusion",
                             "threads",
                             "hash",
                             "syzygypath",
                             "move overhead",
                             "clear hash",
                         ):
-                            self.sf.configure({key: " ".join(args[split + 1 :]) or None})
+                            self.panel.configure(key, " ".join(args[split + 1 :]) or None)
                     elif cmd == "position":
                         self.board = None
                         self.board = position(args)

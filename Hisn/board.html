@@ -11,7 +11,11 @@ header,.row{display:flex;align-items:center;justify-content:space-between;gap:8p
 h1{margin:0;font-size:36px;line-height:1.5}
 header{margin-bottom:22px}
 small,#id{color:#a1bdb9}
-#id{font:13px monospace}
+#id{font:13px/1.5 monospace}
+#votes{display:grid;gap:3px;direction:ltr;margin-top:8px}
+#votes div{display:flex;justify-content:space-between;padding:3px 9px;background:#22383c;border-radius:5px;color:#b6cdca;font:13px/1.55 monospace}
+#votes .chosen{background:#234746;color:#ffe3a5}
+#votes:empty{display:none}
 section{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:32px;align-items:start;direction:ltr}
 aside{direction:rtl;background:#1a2b30;border:1px solid #2e4144;padding:20px;border-radius:15px}
 button,select{font:inherit;color:inherit;background:#294147;border:0;padding:9px 12px;border-radius:8px;cursor:pointer;touch-action:manipulation}
@@ -49,11 +53,13 @@ h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
 <h2 id="status" aria-live="polite">تحميل الرقعة…</h2>
 <label>وقت حِصن لكل نقلة<select id="time">
 <option value="1">ثانية</option><option value="5" selected>٥ ثوانٍ</option>
-<option value="15">١٥ ثانية</option><option value="30">٣٠ ثانية</option></select></label>
+<option value="15">١٥ ثانية</option><option value="30">٣٠ ثانية</option><option value="60">دقيقة</option></select></label>
 <label>لونك بالمباراة الجديدة<select id="color"><option value="w">الأبيض</option><option value="b">الأسود</option></select></label>
+<label><small>حلّل أثناء دوري (حتى ٣٠ ثانية)</small><input id="prepare" type="checkbox" checked></label>
 <div class="row"><button id="new">مباراة جديدة</button><button id="undo">تراجع</button></div>
 <hr>
 <div class="row"><strong>النقلات</strong><small id="depth"></small></div>
+<small id="source"></small><div id="votes"></div>
 <div id="moves"></div>
 <small id="tip">اضغط على القطعة ثم على المربّع المطلوب.</small>
 </aside>
@@ -85,6 +91,16 @@ function render(){
   }
   $("id").textContent=game.engine;
   $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
+  $("source").textContent=[game.source,game.tables?"جداول ٣ و٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
+  const votes=$("votes"); votes.replaceChildren();
+  if(game.votes?.length===3){
+    game.votes.forEach((m,i)=>{
+      const v=votes.appendChild(document.createElement("div"));
+      if(m===last)v.className="chosen";
+      v.appendChild(document.createElement("span")).textContent=["Stockfish","PlentyChess","Reckless"][i];
+      v.appendChild(document.createElement("strong")).textContent=m;
+    });
+  }
   $("status").textContent=result[game.result]||(game.turn===human?(game.check?"دورك • كش":"دورك"):"حِصن يفكّر…");
   const log=$("moves");log.replaceChildren();
   game.san.forEach((m,i)=>{
@@ -96,10 +112,10 @@ function render(){
 }
 async function update(moves){
   if(busy)return;
-  selected="";busy=true;$("new").disabled=$("undo").disabled=true;
+  selected="";busy=true;$("prepare").disabled=$("new").disabled=$("undo").disabled=true;
   async function get(think){
     const r=await fetch("/game",{method:"POST",headers:{"Content-Type":"application/json","X-Hisn":"__TOKEN__"},
-      body:JSON.stringify({moves,think,seconds:+$("time").value})});
+      body:JSON.stringify({moves,think,prepare:$("prepare").checked,seconds:+$("time").value})});
     if(!r.ok)throw Error(r.status);
     game=await r.json();render();
   }
@@ -107,7 +123,7 @@ async function update(moves){
     await get(false);
     if(game.result==="*"&&game.turn!==human)await get(true);
   }catch(e){$("status").textContent="تعذّر الاتصال. أعد تشغيل الرقعة."}
-  finally{busy=false;$("new").disabled=false;$("undo").disabled=!game||game.moves.length<2}
+  finally{busy=false;$("prepare").disabled=$("new").disabled=false;$("undo").disabled=!game||game.moves.length<2}
 }
 function pick(s){
   if(busy||game.turn!==human||game.result!=="*")return;
@@ -123,6 +139,7 @@ function pick(s){
   }
   selected=selected!==s&&game.legal.some(m=>m.startsWith(s))?s:"";render();
 }
+$("prepare").onchange=()=>{if(!busy&&game&&!$("prepare").checked)update(game.moves)};
 $("new").onclick=()=>{human=$("color").value;update([])};
 $("undo").onclick=()=>update(game.moves.slice(0,game.turn===human?-2:-1));
 update([]);

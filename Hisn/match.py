@@ -10,6 +10,7 @@ from time import perf_counter
 import chess.engine
 import chess.pgn
 
+import tables
 from hisn import ROOT, executable
 
 OPENINGS = [
@@ -26,11 +27,15 @@ def match(args):
         hisn = stack.enter_context(
             chess.engine.SimpleEngine.popen_uci([sys.executable, str(ROOT / "hisn.py")])
         )
-        sf = stack.enter_context(chess.engine.SimpleEngine.popen_uci(executable()))
-        if sf.id["name"] not in hisn.id["name"]:
+        opponent = [sys.executable, args.opponent] if args.opponent else executable()
+        sf = stack.enter_context(chess.engine.SimpleEngine.popen_uci(opponent))
+        if "Stockfish" not in hisn.id["name"] or "Stockfish" not in sf.id["name"]:
             raise RuntimeError("Hisn is not using the reference engine")
+        hisn.configure({"OwnBook": False})
         for engine in [hisn, sf]:
             engine.configure({"Threads": 1, "Hash": 64, "Move Overhead": 25})
+            if tables.available():
+                engine.configure({"SyzygyPath": str(tables.DIRECTORY)})
             engine.ping()
         out = stack.enter_context(Path(args.out).open("x", encoding="utf-8"))
         for i, opening in enumerate(OPENINGS[: args.pairs]):
@@ -48,6 +53,7 @@ def match(args):
                     MoveTimeMs=str(args.ms),
                     Threads="1",
                     HashMB="64",
+                    Syzygy="3-4" if tables.available() else "none",
                 )
                 node = game
                 for san in opening.split():
@@ -85,6 +91,7 @@ if __name__ == "__main__":
     parser.add_argument("--ms", type=int, default=100)
     parser.add_argument("--pairs", type=int, choices=range(1, 5), default=4)
     parser.add_argument("--out", default="match.pgn")
+    parser.add_argument("--opponent", help="Path to the previous hisn.py instead of bare Stockfish")
     args = parser.parse_args()
     if args.ms <= 0:
         parser.error("Use positive milliseconds")
