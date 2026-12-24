@@ -32,6 +32,13 @@ def variant(name, arch):
     if arch == "auto":
         flags = Path("/proc/cpuinfo")
         avx = flags.exists() and " avx2 " in flags.read_text()
+        if avx and name in ("stormphrax", "viridithas"):
+            required = (
+                {"bmi2"}
+                if name == "stormphrax"
+                else {"bmi1", "bmi2", "fma", "f16c", "movbe", "abm"}
+            )
+            avx = required.issubset(flags.read_text().split())
         arch = "avx2" if avx else "generic"
     return system + "-" + arch
 

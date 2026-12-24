@@ -1,0 +1,28 @@
+{
+  "entries": {
+    "2Q5/p3q1k1/Pp1p1bp1/3P3p/1P2B2P/4KPP1/8/8 b - -": {
+      "pv": [
+        "g7h6",
+        "e3d3"
+      ],
+      "nodes": 3000231,
+      "depth": 25,
+      "cp": -202,
+      "round": 4,
+      "ply": 114,
+      "original": "g7h7"
+    },
+    "2kr2r1/pp1b1p2/4p3/qn1NPn1P/1R3P2/3Q3R/2P3P1/2B1KB2 w - -": {
+      "pv": [
+        "d3d2",
+        "d7c6"
+      ],
+      "nodes": 3000637,
+      "depth": 31,
+      "cp": 12,
+      "round": 7,
+      "ply": 39,
+      "original": "e1f2"
+    }
+  }
+}

@@ -13,6 +13,7 @@ def entries():
         "trio.json",
         "continuations.json",
         "lineage.json",
+        "consensus.json",
         "lessons.json",
         "defense.json",
         "review.json",

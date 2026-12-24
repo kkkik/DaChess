@@ -14,15 +14,27 @@ import chess.pgn
 
 import tables
 from hisn import ROOT, VERSION
-from series import RIVALS, settings, start_board
+from series import LINES, RIVALS, settings, start_board
 
 OPENING = "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 Bd3 cxd4 O-O Bd7 b4 Rc8"
 MS = 350
 
 
-def play(rival):
+# Predefined test positions played from both sides.
+TRIAL = (1, 2, 3, 4, 5, 7, 12, 13)
+
+
+def trial(index):
+    return play("stockfish", index)
+
+
+def play(rival, index=None):
+    extended = index is not None
+    title, line = LINES[TRIAL[index]] if extended else ("French Advance", OPENING)
+    threads, ms = (5, 280) if extended else (3, MS)
+    first_round = 2 * (index if extended else list(RIVALS).index(rival)) + 1
     games = []
-    opts = settings(rival, "French Advance")
+    opts = settings(rival, title)
     env = {**os.environ, "HISN_CLOCK_ONLY": "0", "HISN_TABLE_LIMIT": "5"}
     with ExitStack() as stack:
         home = stack.enter_context(
@@ -38,11 +50,11 @@ def play(rival):
             or away.id["name"] != RIVALS[rival]
         ):
             raise RuntimeError((home.id, away.id))
-        home.configure({"OwnBook": True, "Fusion": True})
+        home.configure({"OwnBook": not extended, "Fusion": True})
         for e in (home, away):
             e.configure(
                 {
-                    "Threads": 3,
+                    "Threads": threads,
                     "Hash": 96,
                     "SyzygyPath": str(tables.DIRECTORY),
                     ("Move Overhead" if "Move Overhead" in e.options else "MoveOverhead"): 25,
@@ -51,20 +63,20 @@ def play(rival):
             e.ping()
         for i, color in enumerate((chess.WHITE, chess.BLACK)):
             players = {color: home, not color: away}
-            b = start_board(OPENING)
+            b = start_board(line)
             g = chess.pgn.Game.from_board(b)
             g.headers.update(
-                Event="Beatrice 7.1 live panel demonstration",
+                Event="Hisn " + VERSION + " live panel demonstration",
                 Site="Local",
                 Date=datetime.date.today().strftime("%Y.%m.%d"),
-                Round=str(1 + i + 2 * list(RIVALS).index(rival)),
+                Round=str(first_round + i),
                 White=players[True].id["name"],
                 Black=players[False].id["name"],
-                MoveTimeMs=str(MS),
-                Threads="3",
+                MoveTimeMs=str(ms),
+                Threads=str(threads),
                 HashMB="96",
                 Fusion="on",
-                OwnBook="Hisn only",
+                OwnBook="off" if extended else "Hisn only",
                 Syzygy="3-5",
                 Ponder="off",
                 Opening=opts.title,
@@ -75,7 +87,7 @@ def play(rival):
                 turn = b.turn
                 t = perf_counter()
                 ans = players[turn].play(
-                    b, chess.engine.Limit(time=MS / 1000), game=g, info=chess.engine.INFO_BASIC
+                    b, chess.engine.Limit(time=ms / 1000), game=g, info=chess.engine.INFO_BASIC
                 )
                 elapsed = perf_counter() - t
                 if ans.move not in b.legal_moves:
@@ -92,6 +104,11 @@ def play(rival):
             g.headers["Result"] = b.result(claim_draw=True)
             g.headers["Termination"] = outcome.termination.name if outcome else "Ply cap"
             print(rival, i + 1, b.ply(), g.headers["Result"], flush=True)
+            if extended and not any(
+                "Hisn fusion " in n.comment and len(n.comment.split("Hisn fusion ")[1].split()) == 7
+                for n in g.mainline()
+            ):
+                raise ValueError("Five active engines required")
             games.append(str(g))
     return games
 
@@ -99,8 +116,13 @@ def play(rival):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, default=Path("panel.pgn"))
-    cli.add_argument("--workers", type=int, choices=range(1, 4), default=3)
+    cli.add_argument("--workers", type=int, choices=range(1, 5), default=3)
+    cli.add_argument("--five-engines", action="store_true")
     args = cli.parse_args()
     with args.out.open("x", encoding="utf-8") as f, ThreadPoolExecutor(args.workers) as pool:
-        games = [record for group in pool.map(play, RIVALS) for record in group]
-        f.write("\n\n".join(games) + "\n")
+        groups = pool.map(trial, range(len(TRIAL))) if args.five_engines else pool.map(play, RIVALS)
+        for j, group in enumerate(groups):
+            if j:
+                f.write("\n")
+            f.write("\n\n".join(group) + "\n")
+            f.flush()

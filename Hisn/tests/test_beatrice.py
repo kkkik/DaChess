@@ -18,7 +18,7 @@ class BeatriceTests(unittest.TestCase):
     def test_name(self):
         e = hisn.Hisn(solo=True)
         self.addCleanup(e.close)
-        self.assertEqual(e.name(), "Hisn 7.1 Beatrice Solo")
+        self.assertEqual(e.name(), "Hisn 8.0.1 Beatrice Solo")
 
     def test_direct_mate_and_restoration(self):
         start = chess.Board()

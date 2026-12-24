@@ -123,7 +123,7 @@ def pair(args, opening, index):
                 game.headers["Opening"] = args.title
                 game.headers["Ponder"] = "off"
                 game.headers["MoveOverheadMs"] = "25"
-                game.headers["Event"] = "Hisn Beatrice 7.1 | Engine series"
+                game.headers["Event"] = f"Hisn {version} | Engine series"
             node = game
             for san in opening.split():
                 node = node.add_variation(board.push_san(san))

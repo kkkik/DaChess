@@ -1,8 +1,48 @@
-# حِصن بياترس | Hisn 7.1 Beatrice
+# حِصن بياترس | Hisn 8.0.1 Beatrice
 
-محرك شطرنج حر برخصة [GPL-3.0 أو أحدث](LICENSE) مع رقعة عربية على جهازك وواجهة UCI. يعتمد البحث الأساسي على **Stockfish dev**. في وضع «ثلاثي» يستعين أيضًا بـ **PlentyChess 8.0.0** و**Reckless 0.9.0** للتحقق من البدائل. هذا المجلد مستقل عن تطبيق DaChess على iOS.
+محرك شطرنج مجاني بواجهة UCI واحدة ورقعة عربية محلية. ينسّق بين **Stockfish dev وPlentyChess 8 وReckless 0.9 و[Viridithas 20](https://github.com/cosmobobak/viridithas/tree/v20.0.0) و[Stormphrax 8](https://github.com/Ciekce/Stormphrax/tree/v8.0.0)**. يجمع كود حِصن الاقتراحات ويختار نقلة واحدة. تعمل المحركات كعمليات مستقلة وتبقى شفراتها ورخصها في مشاريعها الأصلية.
 
-**[نزّل الكود](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip)** وافتح مجلّد `Hisn`. شغّل `python3 start.py` أو `py -3 start.py` على Windows. لتثبيت كل جداول النهايات المدعومة أضف الخيار `--six`. يتطلب التثبيت الأول اتصالًا بالإنترنت.
+## التشغيل والحزمة الواحدة
+
+[نزّل المشروع](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip) وفك الضغط وافتح مجلد `Hisn`. استخدم Python 3.10 أو أحدث. اختُبر الدمج الخماسي على Linux x86-64 بمعالج متوافق مع x86-64-v3. ابدأ بالأمر التالي.
+
+```sh
+python3 start.py --five-engines
+```
+
+اختر «دمج ٥ محركات» ووقتًا كافيًا لكل نقلة. يتطلب العدد الكامل خمسة خيوط معالجة على الأقل وتوفر المحركات الخمسة. تتراجع الواجهة إلى العدد المتاح على الأجهزة الأخرى. عند غياب ملف متوافق، استخدم `HISN_VIRIDITHAS` و`HISN_STORMPHRAX` لتحديد مساري محركين محليين. على Windows استخدم `py -3` بدل `python3`، وعند دعم المعالج لـ x86-64-v3 يمكن اختيار `partners.py --arch avx2` يدويًا من البيئة الافتراضية.
+
+بعد التثبيت أوقف الرقعة ثم أنشئ حزمة محلية بملف واحد. تتضمن كود البرنامج وقواعد الشطرنج والمحركات الخمسة المثبتة والرقعة وجداول ٣ و٤ قطع. تعمل على نظام ومعالج متوافقين مع جهاز البناء وتتطلب Python. أثناء التشغيل تُفك الملفات في مجلد مؤقت. أزل خيار `--board` لاستخدام UCI. لو أردت جداول الخمس والست قطع استخدم التشغيل العادي مع `--six`. لا يحتوي مستودع الكود على ملفات المحركات التنفيذية.
+
+```sh
+.venv/bin/python bundle.py
+python3 Beatrice-8.0.1.pyz --board
+```
+
+## ماذا أضاف الدمج الخماسي؟
+
+في البحث بزمن ثابت للنقلة، يوزّع حِصن خيوط البحث والذاكرة بين المشاركين. يستطيع اتفاق ٣ من ٤ مساعدين على بديل ترشيحه للفحص حتى إذا أيّد مساعد واحد اقتراح المحرك الرئيسي. يقارن البحث الأساسي البديل باختياره ضمن الوقت المتبقي ويحمي المات الرابح. يستمر دعم الكتاب التاريخي. في مباريات الساعة العادية يركّز المحرك الأساسي الموارد على بحث واحد.
+
+**الاختبار أمام Stockfish 19** انتهى بـ ١٣ تعادلًا و٣ خسارات دون فوز، بمجموع ٦٫٥ من ١٦. لعبنا ٨ افتتاحيات باللونين مع ٢٨٠ ملّي ثانية مطلوبة للنقلة، و٥ خيوط و٩٦ ميبيبايت لكل طرف، وجداول حتى ٥ قطع، دون كتب أو تفكير في دور المنافس. شغّلنا ٤ مباريات بالتوازي على جهاز مشترك. بلغ متوسط الوقت الفعلي ٢٩٤٫٠ و٢٩٤٫٢ ملّي ثانية على الترتيب.
+
+بلغ الفرق الوصفي −٦٥٫٩ Elo وفق `400 × log10(6.5 / 9.5)`. إذا افترضنا قيمة مرجعية ٣٧٩٣ لـ Stockfish 19 من [قائمة CCRL Blitz بتاريخ ٢٢ ديسمبر ٢٠٢٦](https://computerchess.org.uk/404/rating_list_all.html) نحصل على **٣٧٢٧ تقريبًا**. المرجع أحادي الخيط و[زمنه مختلف](https://computerchess.org.uk/404/about.html). هذا تقدير مشروط بعيّنة صغيرة. لم يثبت بلوغ ٤٥٤٥ أو تحسن الأداء على ٧٫١، فقد تغيّرت ظروف الاختبار.
+
+[سجل المباريات](benchmarks/8.0.1/match.pgn) يوثّق ٧٤٣ قرارًا خماسيًا، منها ٥٩ مقارنة إضافية غيّرت ١٥ نقلة. أعدنا [فحص التغييرات](benchmarks/8.0.1/reviews.json) بمحرك Stockfish 19 بحد ٢٫٥ مليون عقدة لكل وضعية بين بديلين. رجّح النقلة المختارة ٩ مرات والأصلية ٤ مرات وتساوت مرتين. في الجولة ٧ فضّل `20.Qd2` على `20.Kf2` بفارق ٢٨٤ سنتيبيدق. بعد الاختبار فحصنا الاختيارات الثلاثة التي تحسنت بما لا يقل عن ٢٠ سنتيبيدق ببحث حر من ٣ ملايين عقدة باستخدام Stockfish dev. أضفنا [النقلتين المؤكدتين](consensus.json) للعب السريع. يبقى الكتاب معطّلًا في الاختبار.
+
+### التحقق وإعادة التجربة
+
+فعّل البيئة الافتراضية وشغّل الأوامر من داخل مجلد المحرك. يعيد الأمر الأول حساب [النتيجة](benchmarks/8.0.1/report.json) من السجلات. تحتاج إعادة المباراة إلى المحركات الخمسة وStockfish 19 وجداول الخمس قطع وخمسة خيوط على الأقل. تختلف النتائج عند تكرار البحث المحدد بالوقت.
+
+```sh
+python strength.py
+python -m unittest discover -s tests
+python review_panel.py
+python panel_match.py --five-engines --out new.pgn --workers 4
+python strength.py new.pgn
+```
+
+## أرشيف بياترس ٧٫١ ومباريات التدريب
+
 
 ## جرّب النقلات الحاسمة
 
@@ -52,7 +92,7 @@
 
 نزّل [ملف المشروع المضغوط](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip) وفكّه، ثم افتح الطرفية داخل مجلد `Hisn`. استخدم Python 3.10 أو أحدث مع اتصال بالإنترنت عند التشغيل الأول. نفّذ `python3 start.py` على Linux أو macOS، أو `py -3 start.py` على Windows.
 
-**لتفعيل جميع الجداول المدعومة** استخدم `python3 start.py --six` أو `py -3 start.py --six` على Windows. هذا يضيف نحو ١٫١٩ غيغابايت للجداول فوق التثبيت الأساسي. يكتفي البرنامج بتثبيت ما ينقص عند الترقية. اختر «ثلاثي» وفعّل «حلّل أثناء دوري» لتشغيل المحركات الثلاثة أثناء التفكير في الردّ. يعرض شريط الرقعة عدد المحركات التي تحضّر الرد وعدد فئات الست قطع المثبتة.
+**لتفعيل جميع الجداول المدعومة** استخدم `python3 start.py --six` أو `py -3 start.py --six` على Windows. هذا يضيف نحو ١٫١٩ غيغابايت للجداول فوق التثبيت الأساسي. يكتفي البرنامج بتثبيت ما ينقص عند الترقية. اختر «دمج المحركات» وفعّل «حلّل أثناء دوري» لتشغيل المحركات الثلاثة أثناء التفكير في الردّ. يعرض شريط الرقعة عدد المحركات التي تحضّر الرد وعدد فئات الست قطع المثبتة.
 
 **لتفعيل نهايات الخمس قطع** استخدم `python3 start.py --five` أو `py -3 start.py --five` على Windows. يضيف هذا الخيار نحو ٩٨٠ ميغابايت عند التثبيت الأول. يمكن استئناف التنزيل بالأمر نفسه. تحقّق من ظهور «جداول حتى ٥ قطع مفعّلة» على الرقعة. تُستخدم الملفات تلقائيًا بعد ذلك. التثبيت العادي يشمل جداول الثلاث والأربع قطع.
 
@@ -74,7 +114,7 @@ py -3 start.py
 
 يُنشئ أمر التشغيل بيئة Python محلية وينزّل المحركات المتوافقة وجداول النهايات، ثم يفتح الرقعة في المتصفح. إذا لم تُفتح تلقائيًا، افتح العنوان المحلي الظاهر في الطرفية. للتشغيل لاحقًا كرّر الأمر الأخير فقط. اضغط Ctrl+C لإيقاف الخادم.
 
-- اختر **ثلاثي** لمقارنة اقتراحات المحركات، أو **كامل المعالجة** لتخصيص جميع خيوط البحث للمحرك الأساسي. يحتاج الدمج إلى ثلاثة خيوط معالجة على الأقل. ظهور Stockfish وحده يعني أن المساعدين غير نشطين. وضع Solo مستقل وأضعف بكثير.
+- اختر **دمج المحركات** لمقارنة اقتراحات المحركات، أو **كامل المعالجة** لتخصيص جميع خيوط البحث للمحرك الأساسي. يحتاج الدمج إلى ثلاثة خيوط معالجة على الأقل. ظهور Stockfish وحده يعني أن المساعدين غير نشطين. وضع Solo مستقل وأضعف بكثير.
 - لأطول وقت تفكير متاح اختر **دقيقتين لكل نقلة** وفعّل التحليل أثناء دورك. قد يرفع ذلك استهلاك الطاقة. اختر لونك ثم اضغط **مباراة جديدة**.
 - اضغط القطعة ثم المربّع المطلوب. للتبييت حرّك الملك مربعين. تظهر خيارات الترقية عند وصول البيدق إلى الصف الأخير. اضغط **حفظ المباراة PGN** قبل تحديث الصفحة أو بدء مباراة جديدة.
 - جرى اختبار التثبيت واللعب على Linux x86-64. تتوفر تنزيلات للمنصات المدعومة في [ملف الإصدارات](engines.json). إذا غاب ملف مناسب لجهازك، يمكن ربط محرك UCI محلي بالمسارات أدناه.
@@ -161,7 +201,7 @@ py -3 start.py
 1. في مباريات الساعة تتولى نسخة Stockfish التطويرية البحث بكل الخيوط المتاحة. يُفعّل هذا المسار أيضًا عند طلب نقلات سريعة جدًا أو عند تحديد العمق أو عدد العقد أو النقلات المسموح بها.
 2. يحتوي [الكتاب الأساسي](repertoire.json) على ١٣٢ وضعية. أضاف [التحليل الثلاثي](trio.json) ١٠١ وضعية تشمل مع الكتاب الأساسي ردودًا على جميع النقلات الأولى العشرين. بحث المحرك الرئيسي ١٫٥ مليون عقدة لكل وضعية جديدة وكل مساعد ٣٥٠ ألفًا. عند اتفاق المساعدين على بديل، أعاد المحرك الرئيسي المقارنة بميزانية ٢٫٤ مليون عقدة. يقتصر الكتاب عادة على النقلات ذات الميزانية المقدرة بثانية أو أقل.
    أضفنا في الإصدار الخامس [١٤٢ وضعية متابعة](continuations.json) من تحليل ٣٢ خطًا باللونين، مع بحث بمليوني عقدة لكل وضعية جديدة. راجعنا الخسارات الأربع للإصدار السابق، واحتفظنا [ببديل واحد](defense.json) اجتاز فحصين منفصلين. يبقى الموقف غير مريح بعد التعديل.
-3. في وضع **ثلاثي**، عند تخصيص ربع ثانية على الأقل للنقلة وتوفّر ٣ خيوط أو أكثر، تبدأ المحركات معًا. إذا اقترح المساعدان النقلة البديلة نفسها وبقي وقت كافٍ، يقارن المحرك الرئيسي بين النقلتين. تبقى الأولوية لكش مات مؤكد. عند استخدام ٨ خيوط، يأخذ المحرك الرئيسي ٦ ويحصل كل مساعد على خيط واحد.
+3. في وضع **ثلاثي** عند توفر مساعدَين فقط، عند تخصيص ربع ثانية على الأقل للنقلة وتوفّر ٣ خيوط أو أكثر، تبدأ المحركات معًا. إذا اقترح المساعدان النقلة البديلة نفسها وبقي وقت كافٍ، يقارن المحرك الرئيسي بين النقلتين. تبقى الأولوية لكش مات مؤكد. عند استخدام ٨ خيوط، يأخذ المحرك الرئيسي ٦ ويحصل كل مساعد على خيط واحد.
 4. يستخدم حِصن جداول خاصة بكش مات الملك بالوزير أو الرخ، وجداول Syzygy للنهايات، وبحثًا قصيرًا في سلاسل الكش. إذا تعذّر تشغيل Stockfish يستخدم وضع Solo بحثًا مستقلًا محدود القوة.
 
 5. في الرقعة المحلية، يحلّل حِصن الرد على نقلتك المتوقعة خلال دورك لمدة تصل إلى ٣٠ ثانية إذا كان الخيار مفعّلًا. تبقى الرقعة الفعلية كما هي ويُحسب الرد على النقلة التي تلعبها بالفعل. في مباريات الساعة يلعب الرد القانوني الوحيد فورًا.
@@ -236,7 +276,7 @@ python clock_match.py --gambits --workers 1 --threads 4 --seconds 4 --inc 0.06 -
 
 Use fresh output names. For the comparison, install [Hisn 4.0](https://github.com/kkkik/DaChess/tree/d12ac52595022976340df02dc0c324253c408af9/Hisn) separately with the same dev build and just its original three- and four-piece tables. Run `python compare_four.py --previous /path/to/v4/hisn.py --nodes 500 --out prior500.csv` and repeat with 10000 nodes and another output path. The last three clock commands replay earlier opening sets with the current engine. Clock matches vary by scheduling and hardware. The validation script replays the recorded moves, verifies results, checks paired openings and verifies the recorded fusion choices. Draws are claimed as soon as available. Games still open after 500 plies count as unfinished.
 
-With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 7.1 Beatrice"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
+With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 8.0.1 Beatrice"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
 
 ### Earlier single-engine experiments
 

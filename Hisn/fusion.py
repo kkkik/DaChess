@@ -1,6 +1,7 @@
 """Concurrent UCI searches with a bounded root challenge on disagreement."""
 
 import os
+from collections import Counter
 from time import monotonic
 
 import chess.engine
@@ -11,9 +12,11 @@ import repertoire
 FAILURES = (chess.engine.EngineError, OSError, TimeoutError, ValueError)
 
 
-def split(total):
-    side = max(1, total // 6)
-    return total - 2 * side, side, side
+def split(total, count=3):
+    if count < 1 or total < count:
+        raise ValueError("Insufficient resources")
+    side = max(1, total // (2 * count))
+    return (total - (count - 1) * side,) + (side,) * (count - 1)
 
 
 def eligible(limit, roots, count):
@@ -51,9 +54,26 @@ class Panel:
                 helper = chess.engine.SimpleEngine.popen_uci(str(path), timeout=8)
                 self.others.append(helper)
                 self.options(helper)
+            for key in ("viridithas", "stormphrax"):
+                path = partners.executable(key)
+                if not path.is_file():
+                    continue
+                extra = None
+                try:
+                    extra = chess.engine.SimpleEngine.popen_uci(str(path), timeout=8)
+                    self.options(extra)
+                    self.others.append(extra)
+                except FAILURES as exc:
+                    if extra:
+                        extra.close()
+                    self.error = str(exc)
             self.allocate()
         except FAILURES as exc:
             self.disable(exc)
+
+    @property
+    def helpers(self):
+        return self.others[: max(0, min(self.threads, self.memory) - 1)]
 
     def options(self, engine):
         values = {}
@@ -66,7 +86,7 @@ class Panel:
 
     @property
     def ready(self):
-        return self.enabled and len(self.others) == 2 and self.threads >= 3 and self.memory >= 3
+        return self.enabled and len(self.helpers) >= 2
 
     def route(self, want_panel):
         policy = bool(want_panel and self.ready)
@@ -77,12 +97,11 @@ class Panel:
 
     def allocate(self):
         self.concurrent = self.concurrent and self.ready
-        if not self.concurrent:
-            for helper in self.others:
-                helper.configure({"Hash": 1, "Threads": 1})
-        group = [self.anchor, *self.others] if self.concurrent else [self.anchor]
-        threads = split(self.threads) if self.concurrent else [self.threads]
-        memory = split(self.memory) if self.concurrent else [self.memory]
+        for helper in self.others[len(self.helpers) if self.concurrent else 0 :]:
+            helper.configure({"Hash": 1, "Threads": 1})
+        group = [self.anchor, *self.helpers] if self.concurrent else [self.anchor]
+        threads = split(self.threads, len(group)) if self.concurrent else [self.threads]
+        memory = split(self.memory, len(group)) if self.concurrent else [self.memory]
         for engine, t, size in zip(group, threads, memory):
             if size < 1 or t < 1:
                 raise ValueError("Invalid resource settings")
@@ -128,7 +147,7 @@ class Panel:
     def start(self, board, game, seconds, stop):
         self.active = []
         try:
-            for engine in self.others:
+            for engine in self.helpers:
                 active = engine.analysis(
                     board,
                     chess.engine.Limit(time=seconds),
@@ -159,14 +178,20 @@ class Panel:
 
 def challenge(votes, primary, score, history=None):
     """An old move must have live support and cannot break current agreement."""
-    if len(votes) != 2 or primary in votes:
+    if len(votes) < 2:
         return None
     # Never overrule a reported forced win with a majority vote.
     if score is not None and score.is_mate() and score.mate() > 0:
         return None
-    if votes[0] == votes[1]:
-        return votes[0]
-    return history if history in votes else None
+    support = Counter(votes)
+    best, n = support.most_common(1)[0]
+    if best != primary and n > len(votes) // 2:
+        return best
+    if primary in support:
+        return None
+    if history in support and support[history] == n:
+        return history
+    return None
 
 
 def search(owner, board, moves, limit, budget, emit, encode):
@@ -214,7 +239,7 @@ def search(owner, board, moves, limit, budget, emit, encode):
             votes = panel.collect(moves)
     if owner.stop.is_set() or primary not in moves:
         return primary
-    if len(votes) != 2:
+    if len(votes) < 2 or len(votes) != len(panel.helpers):
         emit("info string Hisn unavailable helpers, using main search")
         return primary
     rival = challenge(votes, primary, score.pov(board.turn) if score else None, prior)

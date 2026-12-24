@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حِصن | Beatrice 7.1</title>
+<title>حِصن | Beatrice 8.0.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#131324;color:#fff4dc;font:16px/1.6 Tahoma,Arial,sans-serif}
@@ -60,7 +60,7 @@ h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
 </style>
 __PIECES__
 <main>
-<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 7.1</em></h1><span id="id" dir="ltr"></span></header>
+<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 8.0.1</em></h1><span id="id" dir="ltr"></span></header>
 <section>
 <div id="grid" aria-label="رقعة الشطرنج"></div>
 <aside>
@@ -80,7 +80,7 @@ __PIECES__
 <label>وقت حِصن لكل نقلة<select id="time">
 <option value="1">ثانية</option><option value="5">٥ ثوانٍ</option>
 <option value="15" selected>١٥ ثانية</option><option value="30">٣٠ ثانية</option><option value="60">دقيقة</option><option value="120">دقيقتان</option></select></label>
-<label>طريقة البحث<select id="fusion"><option value="full">كامل المعالجة</option><option value="team" selected>ثلاثي</option></select></label>
+<label>طريقة البحث<select id="fusion"><option value="full">كامل المعالجة</option><option value="team" selected>دمج المحركات</option></select></label>
 <label>لونك بالمباراة الجديدة<select id="color"><option value="w">الأبيض</option><option value="b">الأسود</option></select></label>
 <label><small>حلّل أثناء دوري (حتى ٣٠ ثانية)</small><input id="prepare" type="checkbox" checked></label>
 <div class="row"><button id="new">مباراة جديدة</button><button id="undo">تراجع</button></div></div>
@@ -120,16 +120,17 @@ function render(){
     btn.onclick=()=>pick(s);grid.append(btn);
   }
   $("id").textContent=game.engine;
+  $("fusion").querySelector('[value="team"]').textContent=game.can_fuse?"دمج "+game.team.length.toLocaleString("ar-EG")+" محركات":"دمج غير متاح";
   if(!game.can_fuse)$("fusion").value="full";
   $("fusion").querySelector('[value="team"]').disabled=!game.can_fuse;
   $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
-  $("source").textContent=[game.source,game.preparing===3?"٣ محركات تحضّر الرد":game.preparing?"تحضير الرد":"",game.six?"جداول حتى ٥ قطع • "+game.six+" فئات من ٦ قطع":game.tables===5?"جداول حتى ٥ قطع مفعّلة":game.tables?"جداول حتى ٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
+  $("source").textContent=[game.source,game.preparing>=3?game.preparing.toLocaleString("ar-EG")+" محركات تحضّر الرد":game.preparing?"تحضير الرد":"",game.six?"جداول حتى ٥ قطع • "+game.six+" فئات من ٦ قطع":game.tables===5?"جداول حتى ٥ قطع مفعّلة":game.tables?"جداول حتى ٤ قطع مفعّلة":""].filter(Boolean).join(" • ");
   const votes=$("votes"); votes.replaceChildren();
-  if(game.votes?.length===3){
+  if(game.votes?.length>=3){
     game.votes.forEach((m,i)=>{
       const v=votes.appendChild(document.createElement("div"));
       if(m===last)v.className="chosen";
-      v.appendChild(document.createElement("span")).textContent=["Stockfish","PlentyChess","Reckless"][i];
+      v.appendChild(document.createElement("span")).textContent=game.team[i];
       v.appendChild(document.createElement("strong")).textContent=m;
     });
   }
@@ -226,7 +227,7 @@ $("export").onclick=async()=>{
       body:JSON.stringify({moves:game.moves,seconds:+$("time").value,human,fusion:$("fusion").value==="team",export:true})});
     if(!r.ok)throw Error(r.status);
     const file=new Blob([(await r.json()).pgn],{type:"application/x-chess-pgn"});
-    const a=document.createElement("a");a.download="Beatrice-7.1.pgn";a.href=URL.createObjectURL(file);a.click();
+    const a=document.createElement("a");a.download="Beatrice-8.0.1.pgn";a.href=URL.createObjectURL(file);a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }catch(e){$("status").textContent="تعذّر حفظ المباراة"}
 };

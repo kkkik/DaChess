@@ -31,8 +31,9 @@ def state(engine, request):
     info = {
         "tables": engine.coverage,
         "six": engine.six_count,
-        "can_fuse": bool(engine.sf and len(engine.panel.others) == 2 and engine.panel.threads >= 3),
+        "can_fuse": bool(engine.sf and len(engine.panel.helpers) >= 2),
         "threads": engine.panel.threads,
+        "team": ["Stockfish", *[h.id["name"].split()[0] for h in engine.panel.helpers]],
     }
     if request.get("export") is True:
         game = chess.pgn.Game.from_board(b)
@@ -52,9 +53,9 @@ def state(engine, request):
             if line.startswith("info depth"):
                 info["depth"] = int(line.split()[2])
             elif line.startswith("info string Hisn fusion"):
-                info["source"] = "مقارنة مباشرة" if "verified" in line else "تحليل ثلاثي"
-                if len(line.split()) == 9:
-                    info["votes"] = line.split()[4:7]
+                info["source"] = "مقارنة مباشرة" if "verified" in line else "تحليل مشترك"
+                if len(line.split()) == 6 + len(info["team"]):
+                    info["votes"] = line.split()[4:-2]
             elif line.startswith("info string Hisn lineage"):
                 info["source"] = "مراجعة الإصدارات السابقة"
                 info["depth"] = int(line.split()[-1])

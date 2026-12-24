@@ -49,6 +49,12 @@ if __name__ == "__main__":
         for n in ("reckless", "plentychess")
     ):
         run("partners.py")
+    if "--five-engines" in sys.argv:
+        import partners
+
+        for name in ("viridithas", "stormphrax"):
+            if not partners.executable(name).is_file():
+                partners.install(name)
     if not all((ROOT / f"{name}.dtm").is_file() for name in ("krk", "kqk")):
         run("endings.py")
     if "--six" in sys.argv:

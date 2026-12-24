@@ -30,14 +30,21 @@ def diagnostic_filter(record):
         "Unexpected engine output: 'info string " in message
         and any(
             term in message
-            for term in ("Using ", "Found ", "Loaded Syzygy", "set Hash", "set MoveOverhead")
+            for term in (
+                "Using ",
+                "Found ",
+                "Loaded Syzygy",
+                "set Hash",
+                "set MoveOverhead",
+                "hash initialisation of ",
+            )
         )
     )
 
 
 logging.getLogger("chess.engine").addFilter(diagnostic_filter)
 
-VERSION = "7.1 Beatrice"
+VERSION = "8.0.1 Beatrice"
 ROOT = Path(__file__).resolve().parent
 DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 
@@ -268,7 +275,7 @@ class Hisn:
             return f"Hisn {VERSION} Solo"
         names = [self.sf.id["name"]]
         if self.panel.ready:
-            names.extend(helper.id["name"] for helper in self.panel.others)
+            names.extend(helper.id["name"] for helper in self.panel.helpers)
         return f"Hisn {VERSION} + " + " + ".join(names)
 
     def prepare_reply(self, board, seconds):
