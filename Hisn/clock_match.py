@@ -14,7 +14,7 @@ import chess.pgn
 import chess.syzygy
 
 import tables
-from hisn import ROOT, executable
+from hisn import ROOT, VERSION, executable
 
 OPENINGS = [
     "e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5",
@@ -67,7 +67,7 @@ FRESH = [
 
 
 def pair(args, opening, index):
-    version = getattr(args, "version", "6.0")
+    version = getattr(args, "version", VERSION)
     script = getattr(args, "script", ROOT / "hisn.py")
     with ExitStack() as stack:
         home = stack.enter_context(
@@ -76,19 +76,24 @@ def pair(args, opening, index):
                 env={**os.environ, "HISN_CLOCK_ONLY": "1", "HISN_TABLE_LIMIT": "5"},
             )
         )
-        away = stack.enter_context(chess.engine.SimpleEngine.popen_uci(executable()))
+        away = stack.enter_context(
+            chess.engine.SimpleEngine.popen_uci(getattr(args, "opponent", None) or executable())
+        )
         if not home.id["name"].startswith(f"Hisn {version} + Stockfish dev-20261223-2f24354c"):
             raise RuntimeError(home.id)
-        if away.id["name"] != "Stockfish 19":
+        if away.id["name"] != getattr(args, "expected", "Stockfish 19"):
             raise RuntimeError(away.id)
         if "Fusion" in home.options:
             home.configure({"Fusion": False})
+        book = getattr(args, "book", True)
+        if not book:
+            home.configure({"OwnBook": False})
         for engine in (home, away):
             engine.configure(
                 {
                     "Hash": 96,
                     "Threads": args.threads,
-                    "Move Overhead": 25,
+                    ("Move Overhead" if "Move Overhead" in engine.options else "MoveOverhead"): 25,
                     "SyzygyPath": str(tables.DIRECTORY),
                 }
             )
@@ -103,7 +108,7 @@ def pair(args, opening, index):
             game.headers.update(
                 Event=f"Hisn {version} clock test",
                 Date=datetime.date.today().strftime("%Y.%m.%d"),
-                Fusion="offline opening preparation only",
+                Fusion="offline opening preparation only" if book else "off",
                 Site="Local",
                 Round=str(2 * index + 2 - int(side)),
                 White=names[True],
@@ -112,8 +117,13 @@ def pair(args, opening, index):
                 HashMB="96",
                 Threads=str(args.threads),
                 Syzygy=f"3-{args.coverage}",
-                OwnBook="Hisn only",
+                OwnBook="Hisn only" if book else "off",
             )
+            if hasattr(args, "title"):
+                game.headers["Opening"] = args.title
+                game.headers["Ponder"] = "off"
+                game.headers["MoveOverheadMs"] = "25"
+                game.headers["Event"] = "Hisn Beatrice 7.1 | Engine series"
             node = game
             for san in opening.split():
                 node = node.add_variation(board.push_san(san))
@@ -159,6 +169,7 @@ def pair(args, opening, index):
                 game.headers["Termination"] = outcome.termination.name if outcome else "Ply cap"
             records.append(str(game))
             print(
+                away.id["name"],
                 game.headers["Round"],
                 game.headers["Result"],
                 game.headers["Termination"],

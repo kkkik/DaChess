@@ -14,10 +14,10 @@ import chess.syzygy
 import six_tables
 import tables
 from endgame_test import sample
-from hisn import ROOT, executable
+from hisn import ROOT, VERSION, executable
 
 MATERIAL = ["BBbb", "BBbn", "BBnn", "BNbn", "BNnn", "NNnn", "RRrr"]
-COLUMNS = ("hisn5", "hisn6", "sf19_five", "sf19_six")
+COLUMNS = ("hisn5", "hisn71", "sf19_five", "sf19_six")
 
 
 def positions(tb):
@@ -46,7 +46,7 @@ def run(path, previous):
                 )
             )
             expected = (
-                f"Hisn {name[-1]}.0 + Stockfish dev-20261223-2f24354c"
+                f"Hisn {VERSION if name == 'hisn71' else '5.0'} + Stockfish dev-20261223-2f24354c"
                 if name.startswith("hisn")
                 else "Stockfish 19"
             )
@@ -78,7 +78,8 @@ def verify(path):
     with chess.syzygy.open_tablebase(str(tables.DIRECTORY)) as tb, path.open(encoding="utf-8") as f:
         for row, (b, value, labels) in zip(csv.DictReader(f), positions(tb), strict=True):
             assert b.fen() == row["fen"] and value == int(row["wdl"]) and int(row["nodes"]) == 500
-            for player in COLUMNS:
+            columns = COLUMNS if "hisn71" in row else ("hisn5", "hisn6", *COLUMNS[2:])
+            for player in columns:
                 correct[player] += labels[b.parse_uci(row[player])] == value
     print(len(MATERIAL) * 25, dict(correct))
 

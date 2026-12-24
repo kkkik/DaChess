@@ -8,7 +8,7 @@ import chess.syzygy
 
 import tables
 from clock_match import pair
-from hisn import ROOT
+from hisn import ROOT, VERSION
 
 SUITE = [
     "",
@@ -42,7 +42,7 @@ def run(args):
         b = chess.Board()
         for token in line.split():
             b.push_san(token)
-    args.version = "5.0" if args.previous else "6.0"
+    args.version = "5.0" if args.previous else VERSION
     args.script = args.previous.resolve() if args.previous else ROOT / "hisn.py"
     with args.out.open("x", encoding="utf-8") as f, ThreadPoolExecutor(args.workers) as pool:
         tasks = [pool.submit(pair, args, opening, i) for i, opening in enumerate(SUITE)]

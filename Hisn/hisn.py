@@ -37,6 +37,7 @@ def diagnostic_filter(record):
 
 logging.getLogger("chess.engine").addFilter(diagnostic_filter)
 
+VERSION = "7.1 Beatrice"
 ROOT = Path(__file__).resolve().parent
 DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 
@@ -145,6 +146,34 @@ def compact_position(board):
     return board
 
 
+def mate_now(board, moves):
+    """Fast direct checks near a boxed king. Inconclusive positions go to normal search."""
+    king = board.king(not board.turn)
+    if king is None or (chess.BB_KING_ATTACKS[king] & ~board.occupied).bit_count() > 2:
+        return None
+    straights = chess.BB_RANKS[king // 8] | chess.BB_FILES[king % 8]
+    diagonals = chess.BB_DIAG_ATTACKS[king][0]
+    checks = (
+        0,
+        chess.BB_PAWN_ATTACKS[not board.turn][king],
+        chess.BB_KNIGHT_ATTACKS[king],
+        diagonals,
+        straights,
+        diagonals | straights,
+        0,
+    )
+    for move in moves:
+        kind = move.promotion or board.piece_type_at(move.from_square)
+        if chess.BB_SQUARES[move.to_square] & checks[kind]:
+            board.push(move)
+            try:
+                if board.is_checkmate():
+                    return move
+            finally:
+                board.pop()
+    return None
+
+
 def info_line(info, turn):
     parts = ["info"]
     for key in ("depth", "seldepth", "nodes", "nps", "hashfull", "tbhits"):
@@ -178,6 +207,9 @@ class Hisn:
         self.tb = chess.syzygy.open_tablebase(str(tables.DIRECTORY)) if tables.available() else None
         self.coverage = tables.coverage(self.tb)
         self.six_count = six_tables.attach(self.tb) if os.getenv("HISN_TABLE_LIMIT") != "5" else 0
+        self.table_path = str(tables.DIRECTORY) if self.tb else None
+        if self.six_count:
+            self.table_path += os.pathsep + str(six_tables.FOLDER)
         self.prediction = None
         self.game = 0
         self.stop = threading.Event()
@@ -201,7 +233,7 @@ class Hisn:
                     }
                 )
                 if self.tb and "SyzygyPath" in self.sf.options:
-                    self.sf.configure({"SyzygyPath": str(tables.DIRECTORY)})
+                    self.sf.configure({"SyzygyPath": self.table_path})
                 self.sf.ping()
                 break
             except (OSError, chess.engine.EngineError, TimeoutError) as exc:
@@ -210,15 +242,15 @@ class Hisn:
                     self.sf.close()
                 self.sf = None
 
-        self.panel = fusion.Panel(self.sf, threads, memory, tables.DIRECTORY if self.tb else None)
+        self.panel = fusion.Panel(self.sf, threads, memory, self.table_path)
 
     def name(self):
         if not self.sf:
-            return "Hisn 6.0 Solo"
+            return f"Hisn {VERSION} Solo"
         names = [self.sf.id["name"]]
         if self.panel.ready:
             names.extend(helper.id["name"] for helper in self.panel.others)
-        return "Hisn 6.0 + " + " + ".join(names)
+        return f"Hisn {VERSION} + " + " + ".join(names)
 
     def prepare_reply(self, board, seconds):
         """Prepare the predicted reply across the selected engines on the local board."""
@@ -311,11 +343,24 @@ class Hisn:
                 emit("info string Hisn exact endgame")
                 emit(f"info score {score} tbhits 1 pv {move.uci()}")
                 return move
+            # A proven immediate win takes precedence even in a very short game.
+            if budget < 0.3 and not (limit.nodes or limit.mate or limit.depth):
+                mate = mate_now(board, moves)
+                if mate:
+                    emit("info string Hisn forced mate")
+                    emit(f"info depth 1 score mate 1 pv {mate.uci()}")
+                    return mate
             if self.use_book:
                 entry = repertoire.lookup(board, limit, budget, moves, solo=not self.sf)
                 if entry:
                     move, record = entry
-                    source = "review" if "played" in record else "opening book"
+                    source = (
+                        "lineage"
+                        if "versions" in record
+                        else "review"
+                        if "played" in record
+                        else "opening book"
+                    )
                     emit(f"info string Hisn {source} depth {record['depth']}")
                     emit(f"info score cp {record['cp']} pv {move.uci()}")
                     return move
@@ -491,7 +536,7 @@ class Hisn:
                         limit, roots = limits(args, self.board)
                         self.stop.clear()
                         self.worker = threading.Thread(
-                            target=self.run_search, args=(self.board.copy(), limit, roots)
+                            target=self.run_search, args=(self.board, limit, roots)
                         )
                         self.worker.start()
             except (ValueError, IndexError, chess.engine.EngineError) as exc:
@@ -536,7 +581,7 @@ def play(engine, args):
                 None,
                 (lambda _: None) if args.play else send,
             )
-            print("حِصن", board.san(move), move.uci())
+            print("Beatrice", board.san(move), move.uci())
             if not args.play:
                 break
             board.push(move)

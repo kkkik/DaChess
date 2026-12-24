@@ -12,6 +12,7 @@ def entries():
         "repertoire.json",
         "trio.json",
         "continuations.json",
+        "lineage.json",
         "lessons.json",
         "defense.json",
         "review.json",
@@ -23,6 +24,20 @@ def entries():
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return combined
+
+
+def advisor(board, moves):
+    """A verified historic candidate for long searches. It never decides a vote alone."""
+    if board.is_repetition(2) or board.halfmove_clock >= 75:
+        return None
+    item = entries().get(board.epd(), {})
+    if not item.get("verified") or "versions" not in item:
+        return None
+    try:
+        proposed = board.parse_uci(item["pv"][0])
+    except (KeyError, ValueError, IndexError, TypeError):
+        return None
+    return proposed if proposed in moves else None
 
 
 def lookup(board, limit, budget, moves, solo=False):

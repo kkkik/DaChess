@@ -137,7 +137,10 @@ def replay():
 
 
 if __name__ == "__main__":
+    from performance import measure
+
     replay()
+    print("Beatrice 7.1", measure())
     with chess.syzygy.open_tablebase(str(tables.DIRECTORY)) as tb:
         audit(tb)
         if tables.coverage(tb) == 5:
