@@ -155,7 +155,12 @@ def serve(engine):
         .read_text(encoding="utf-8")
         .replace("__TOKEN__", server.token)
         .replace("__PIECES__", (ROOT / "pieces.svg").read_text(encoding="utf-8"))
-        .replace("__GAMES__", json.dumps(highlights() + highlights("Beatrice-8.1.pgn")))
+        .replace(
+            "__GAMES__",
+            json.dumps(
+                highlights() + highlights("Beatrice-8.1.pgn") + highlights("Beatrice-8.2.pgn")
+            ),
+        )
         .encode()
     )
     return server

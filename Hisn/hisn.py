@@ -44,7 +44,7 @@ def diagnostic_filter(record):
 
 logging.getLogger("chess.engine").addFilter(diagnostic_filter)
 
-VERSION = "8.1 Beatrice"
+VERSION = "8.2 Beatrice"
 ROOT = Path(__file__).resolve().parent
 DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 

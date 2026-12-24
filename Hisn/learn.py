@@ -101,7 +101,7 @@ def learn(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("games", nargs="+")
-    parser.add_argument("--player", default="Hisn 8.1")
+    parser.add_argument("--player", default="Hisn 8.2")
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=1)
     parser.add_argument("--out", default="review.json")
     learn(parser.parse_args())

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حِصن | Beatrice 8.1</title>
+<title>حِصن | Beatrice 8.2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#131324;color:#fff4dc;font:16px/1.6 Tahoma,Arial,sans-serif}
@@ -60,13 +60,15 @@ h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
 </style>
 __PIECES__
 <main>
-<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 8.1</em></h1><span id="id" dir="ltr"></span></header>
+<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 8.2</em></h1><span id="id" dir="ltr"></span></header>
 <section>
 <div id="grid" aria-label="رقعة الشطرنج"></div>
 <aside>
 <h2 id="status" aria-live="polite">تحميل الرقعة…</h2>
 <select id="review" aria-label="مراجعة مباريات بياترس" disabled>
 <option value="">مباراتي</option>
+<option value="4">بياترس 8.2 بالأبيض ضد Stockfish 19</option>
+<option value="5">بياترس 8.2 بالأسود ضد Stockfish 19</option>
 <option value="3">بياترس 8.1 ضد Stockfish 19</option>
 <option value="0">بياترس 7.1 ضد Stockfish 19</option>
 <option value="1">بياترس ضد PlentyChess 8</option>
@@ -99,7 +101,7 @@ __PIECES__
 const $=id=>document.getElementById(id);
 const glyph={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const result={"1-0":"فاز الأبيض","0-1":"فاز الأسود","1/2-1/2":"تعادل"};
-const games=__GAMES__, critical=[54,111,96,games[3].length-1];
+const games=__GAMES__, critical=[54,111,96,...games.slice(3).map(line=>line.length-1)];
 let reviewing=null, saved=null;
 let game, human="w", selected="", busy=false;
 function modeLabel(){
@@ -152,7 +154,7 @@ function render(){
     $("prev").disabled=i===0;
     $("next").disabled=i===end;
     $("resume").disabled=game.result!=="*";
-    $("reviewNote").textContent=(reviewing===1?"بياترس بالأسود":"بياترس بالأبيض")+" • "+i+" من "+end;
+    $("reviewNote").textContent=([1,5].includes(reviewing)?"بياترس بالأسود":"بياترس بالأبيض")+" • "+i+" من "+end;
     $("status").textContent=game.result!=="*"?"كش مات • فازت بياترس":i===critical[reviewing]?"ماذا ستلعب مكان بياترس؟":game.turn==="w"?"دور الأبيض":"دور الأسود";
     $("source").textContent=i?(Math.ceil(i/2)+(i%2?". ":"... ")+game.san.at(-1)):"بداية المباراة";
     $("source").dir="ltr";
@@ -232,7 +234,7 @@ $("export").onclick=async()=>{
       body:JSON.stringify({moves:game.moves,seconds:+$("time").value,human,fusion:$("fusion").value==="team",export:true})});
     if(!r.ok)throw Error(r.status);
     const file=new Blob([(await r.json()).pgn],{type:"application/x-chess-pgn"});
-    const a=document.createElement("a");a.download="Beatrice-8.1.pgn";a.href=URL.createObjectURL(file);a.click();
+    const a=document.createElement("a");a.download="Beatrice-8.2.pgn";a.href=URL.createObjectURL(file);a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }catch(e){$("status").textContent="تعذّر حفظ المباراة"}
 };

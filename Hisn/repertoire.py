@@ -14,6 +14,7 @@ def entries():
         "continuations.json",
         "lineage.json",
         "consensus.json",
+        "branches.json",
         "lessons.json",
         "defense.json",
         "review.json",
