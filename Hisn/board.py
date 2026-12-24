@@ -18,8 +18,8 @@ def state(engine, request):
     if not isinstance(moves, list) or len(moves) > 1200:
         raise ValueError("Invalid move list")
     b = position(["startpos", "moves", *moves])
-    seconds = int(request["seconds"])
-    if seconds not in (1, 5, 15, 30, 60, 120):
+    seconds = float(request["seconds"])
+    if seconds not in (0.28, 1, 5, 15, 30, 60, 120):
         raise ValueError("Invalid time")
     engine.cancel_reply()
     multi = request.get("fusion", True)
@@ -52,6 +52,8 @@ def state(engine, request):
         def report(line):
             if line.startswith("info depth"):
                 info["depth"] = int(line.split()[2])
+            elif line.startswith("info string Hisn full threads"):
+                info["source"] = "بحث سريع بكل الخيوط"
             elif line.startswith("info string Hisn fusion"):
                 info["source"] = "مقارنة مباشرة" if "verified" in line else "تحليل مشترك"
                 if len(line.split()) == 6 + len(info["team"]):
@@ -132,9 +134,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def highlights():
+def highlights(name="Beatrice-7.1.pgn"):
     """Only UCI moves are embedded in the page, never comments or PGN tags."""
-    with (ROOT / "highlights" / "Beatrice-7.1.pgn").open(encoding="utf-8") as stream:
+    with (ROOT / "highlights" / name).open(encoding="utf-8") as stream:
         games = []
         while game := chess.pgn.read_game(stream):
             if game.errors or not game.end().board().is_checkmate():
@@ -153,7 +155,7 @@ def serve(engine):
         .read_text(encoding="utf-8")
         .replace("__TOKEN__", server.token)
         .replace("__PIECES__", (ROOT / "pieces.svg").read_text(encoding="utf-8"))
-        .replace("__GAMES__", json.dumps(highlights()))
+        .replace("__GAMES__", json.dumps(highlights() + highlights("Beatrice-8.1.pgn")))
         .encode()
     )
     return server

@@ -1,4 +1,4 @@
-# حِصن بياترس | Hisn 8.0.1 Beatrice
+# حِصن بياترس | Hisn 8.1 Beatrice
 
 محرك شطرنج مجاني بواجهة UCI واحدة ورقعة عربية محلية. ينسّق بين **Stockfish dev وPlentyChess 8 وReckless 0.9 و[Viridithas 20](https://github.com/cosmobobak/viridithas/tree/v20.0.0) و[Stormphrax 8](https://github.com/Ciekce/Stormphrax/tree/v8.0.0)**. يجمع كود حِصن الاقتراحات ويختار نقلة واحدة. تعمل المحركات كعمليات مستقلة وتبقى شفراتها ورخصها في مشاريعها الأصلية.
 
@@ -16,10 +16,39 @@ python3 start.py --five-engines
 
 ```sh
 .venv/bin/python bundle.py
-python3 Beatrice-8.0.1.pyz --board
+python3 Beatrice-8.1.pyz --board
 ```
 
-## ماذا أضاف الدمج الخماسي؟
+## البحث السريع في ٨٫١
+
+[فوز بياترس على Stockfish 19](highlights/Beatrice-8.1.pgn) جاء بالأبيض في الجولة ١٥ من الدفاع الصقلي، تفريع التنين. افتح قائمة «مباراتي»، واختر «بياترس 8.1 ضد Stockfish 19» ثم «لحظة حاسمة» لتجرّب إيجاد المات قبل كشف النقلة `121.Rf8#`.
+
+يوجّه المحرك كل الخيوط إلى Stockfish dev عند طلب زمن ثابت أقل من ثانية للنقلة. يبدأ البحث المشترك عند ثانية أو أكثر إذا كان الدمج مفعّلًا والموارد كافية ولم تُحسم النقلة بالكتاب أو بفحص المات أو الجداول. أضفنا خيار ٢٨٠ ملّي ثانية للرقعة. يتيح أمر UCI `setoption name FusionMinMs value 250` استعادة الحد السابق. مباريات الساعة العادية تستخدم البحث الأساسي.
+
+| الإصدار أمام Stockfish 19 | فوز | تعادل | خسارة | النقاط |
+|---|---:|---:|---:|---:|
+| [8.0.1](benchmarks/8.0.1/match.pgn) | 0 | 13 | 3 | 6.5/16 |
+| [8.1](benchmarks/8.1/match.pgn) | 1 | 14 | 1 | 8/16 |
+
+أعدنا اللعب من الافتتاحيات الثماني السابقة باللونين أمام Stockfish 19. لكل طرف خمسة خيوط و٩٦ ميبيبايت و٢٨٠ ملّي ثانية مطلوبة للنقلة وجداول حتى خمس قطع. عطّلنا الكتاب والتفكير في دور الخصم وشغّلنا أربع مباريات بالتوازي. سجّل الإصدار الجديد ٧٩٣ بحثًا بكامل الخيوط. بلغ متوسط الزمن الفعلي ٣٠٢٫٩ ملّي ثانية لبياترس و٢٩٣٫٠ للخصم مع كلفة الاتصال وجدولة العمليات. جرت السلسلتان في تشغيلين منفصلين. لا تثبت الزيادة البالغة نقطة ونصف تفوقًا ثابتًا.
+
+[تقرير ٨٫١](benchmarks/8.1/report.json) يسجّل فرقًا صفريًا عن الخصم في العيّنة. باستخدام مرجع [CCRL Blitz](https://computerchess.org.uk/404/rating_list_all.html) أحادي الخيط بتاريخ ٢٢ ديسمبر ٢٠٢٦ نحصل على تقدير مشروط يبلغ ٣٧٩٣. تختلف الخيوط والعتاد و[زمن اللعب](https://computerchess.org.uk/404/about.html) عن القائمة. لا تدعم التجربة تصنيفًا رسميًا أو ادعاء ٤٥٤٥.
+
+### النهايات والتحقق
+
+أضيفت فئات `KRBvKRB` و`KRBvKRN` و`KRNvKRN`، فأصبح العدد عشر فئات من ست قطع. نفّذ `python3 start.py --six --five-engines` لتثبيتها على جهاز متوافق. تبلغ الزيادة نحو ٤٧٩ ميغابايت عند الترقية من الحزمة السابقة. [اختبار النهايات](benchmarks/8.1/rooks.csv) يقارن قرارات ٨٫١ بحد ٥٠٠ عقدة وخيط واحد وذاكرة ١٦ ميبيبايت. حافظ الإعدادان مع الجداول الجديدة وبدونها على النتيجة في ١٥٠ وضعية من ١٥٠، واختارا أقصر مسافة إلى الأخذ أو المات في ٥٢ وضعية فوز من ٥٢. توسّعت التغطية المباشرة من دون فارق في دقة هذه العينة.
+
+للتحقق من الملفات بعد تفعيل البيئة الافتراضية، استخدم الأوامر التالية. يتطلب فحص المسافة جداول الست قطع. الأمران الأخيران يعيدان اللعب والتقييم في ملف جديد.
+
+```sh
+python strength.py --adaptive benchmarks/8.1/match.pgn
+python distance.py
+python -m unittest discover -s tests
+python panel_match.py --adaptive --workers 4 --out fresh81.pgn
+python strength.py --adaptive fresh81.pgn
+```
+
+## أرشيف ٨٫٠٫١ والدمج الخماسي
 
 في البحث بزمن ثابت للنقلة، يوزّع حِصن خيوط البحث والذاكرة بين المشاركين. يستطيع اتفاق ٣ من ٤ مساعدين على بديل ترشيحه للفحص حتى إذا أيّد مساعد واحد اقتراح المحرك الرئيسي. يقارن البحث الأساسي البديل باختياره ضمن الوقت المتبقي ويحمي المات الرابح. يستمر دعم الكتاب التاريخي. في مباريات الساعة العادية يركّز المحرك الأساسي الموارد على بحث واحد.
 
@@ -29,7 +58,7 @@ python3 Beatrice-8.0.1.pyz --board
 
 [سجل المباريات](benchmarks/8.0.1/match.pgn) يوثّق ٧٤٣ قرارًا خماسيًا، منها ٥٩ مقارنة إضافية غيّرت ١٥ نقلة. أعدنا [فحص التغييرات](benchmarks/8.0.1/reviews.json) بمحرك Stockfish 19 بحد ٢٫٥ مليون عقدة لكل وضعية بين بديلين. رجّح النقلة المختارة ٩ مرات والأصلية ٤ مرات وتساوت مرتين. في الجولة ٧ فضّل `20.Qd2` على `20.Kf2` بفارق ٢٨٤ سنتيبيدق. بعد الاختبار فحصنا الاختيارات الثلاثة التي تحسنت بما لا يقل عن ٢٠ سنتيبيدق ببحث حر من ٣ ملايين عقدة باستخدام Stockfish dev. أضفنا [النقلتين المؤكدتين](consensus.json) للعب السريع. يبقى الكتاب معطّلًا في الاختبار.
 
-### التحقق وإعادة التجربة
+### التحقق وإعادة التجربة من [نسخة ٨٫٠٫١](https://github.com/kkkik/DaChess/tree/3f1df788603475a614a950741e009490bb8fa26a/Hisn)
 
 فعّل البيئة الافتراضية وشغّل الأوامر من داخل مجلد المحرك. يعيد الأمر الأول حساب [النتيجة](benchmarks/8.0.1/report.json) من السجلات. تحتاج إعادة المباراة إلى المحركات الخمسة وStockfish 19 وجداول الخمس قطع وخمسة خيوط على الأقل. تختلف النتائج عند تكرار البحث المحدد بالوقت.
 
@@ -92,7 +121,7 @@ python strength.py new.pgn
 
 نزّل [ملف المشروع المضغوط](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip) وفكّه، ثم افتح الطرفية داخل مجلد `Hisn`. استخدم Python 3.10 أو أحدث مع اتصال بالإنترنت عند التشغيل الأول. نفّذ `python3 start.py` على Linux أو macOS، أو `py -3 start.py` على Windows.
 
-**لتفعيل جميع الجداول المدعومة** استخدم `python3 start.py --six` أو `py -3 start.py --six` على Windows. هذا يضيف نحو ١٫١٩ غيغابايت للجداول فوق التثبيت الأساسي. يكتفي البرنامج بتثبيت ما ينقص عند الترقية. اختر «دمج المحركات» وفعّل «حلّل أثناء دوري» لتشغيل المحركات الثلاثة أثناء التفكير في الردّ. يعرض شريط الرقعة عدد المحركات التي تحضّر الرد وعدد فئات الست قطع المثبتة.
+**لتفعيل جميع الجداول المدعومة** استخدم `python3 start.py --six` أو `py -3 start.py --six` على Windows. هذا يضيف نحو ١٫٦٧ غيغابايت للجداول فوق التثبيت الأساسي. يكتفي البرنامج بتثبيت ما ينقص عند الترقية. اختر «دمج المحركات» وفعّل «حلّل أثناء دوري» لتشغيل المحركات الثلاثة أثناء التفكير في الردّ. يعرض شريط الرقعة عدد المحركات التي تحضّر الرد وعدد فئات الست قطع المثبتة.
 
 **لتفعيل نهايات الخمس قطع** استخدم `python3 start.py --five` أو `py -3 start.py --five` على Windows. يضيف هذا الخيار نحو ٩٨٠ ميغابايت عند التثبيت الأول. يمكن استئناف التنزيل بالأمر نفسه. تحقّق من ظهور «جداول حتى ٥ قطع مفعّلة» على الرقعة. تُستخدم الملفات تلقائيًا بعد ذلك. التثبيت العادي يشمل جداول الثلاث والأربع قطع.
 
@@ -276,7 +305,7 @@ python clock_match.py --gambits --workers 1 --threads 4 --seconds 4 --inc 0.06 -
 
 Use fresh output names. For the comparison, install [Hisn 4.0](https://github.com/kkkik/DaChess/tree/d12ac52595022976340df02dc0c324253c408af9/Hisn) separately with the same dev build and just its original three- and four-piece tables. Run `python compare_four.py --previous /path/to/v4/hisn.py --nodes 500 --out prior500.csv` and repeat with 10000 nodes and another output path. The last three clock commands replay earlier opening sets with the current engine. Clock matches vary by scheduling and hardware. The validation script replays the recorded moves, verifies results, checks paired openings and verifies the recorded fusion choices. Draws are claimed as soon as available. Games still open after 500 plies count as unfinished.
 
-With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 8.0.1 Beatrice"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
+With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 8.1 Beatrice"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
 
 ### Earlier single-engine experiments
 

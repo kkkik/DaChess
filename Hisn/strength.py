@@ -18,7 +18,9 @@ ANCHOR = 3793
 TEAM = "Hisn 8.0.1 Beatrice + Stockfish dev-20261223-2f24354c + PlentyChess 8.0.0 + Reckless 0.9.0 + Viridithas 20.0.0 + Stormphrax 8.0.0"
 
 
-def evaluate(path):
+def evaluate(path, adaptive=False):
+    full = 0
+    team = TEAM.replace("8.0.1", "8.1") if adaptive else TEAM
     scores = []
     times = [[], []]
     reviewed = changed = votes = 0
@@ -30,14 +32,14 @@ def evaluate(path):
             title, san = LINES[TRIAL[i // 2]]
             expected = {
                 "Round": str(i + 1),
-                "White" if home else "Black": TEAM,
+                "White" if home else "Black": team,
                 "Black" if home else "White": "Stockfish 19",
                 "Opening": title,
                 "Threads": "5",
                 "HashMB": "96",
                 "MoveTimeMs": "280",
                 "Ponder": "off",
-                "Fusion": "on",
+                "Fusion": "adaptive" if adaptive else "on",
                 "OwnBook": "off",
                 "Syzygy": "3-5",
             }
@@ -46,7 +48,7 @@ def evaluate(path):
             )
             fixed = start_board(san).move_stack
             b = chess.Board()
-            old = votes
+            old = full if adaptive else votes
             for j, node in enumerate(game.mainline()):
                 require(node.move in b.legal_moves, "Invalid move")
                 if j < len(fixed):
@@ -67,7 +69,16 @@ def evaluate(path):
                         ),
                         "Wrong mode",
                     )
+                    if "Hisn full threads" in node.comment:
+                        require(
+                            adaptive
+                            and b.turn == home
+                            and node.comment.endswith("Hisn full threads 5"),
+                            "Unexpected single search",
+                        )
+                        full += 1
                     if "Hisn fusion " in node.comment:
+                        require(not adaptive, "Unexpected panel")
                         require(b.turn == home, "Invalid player")
                         a, x, y, z, w, mode, m = node.comment.split("Hisn fusion ")[1].split()
                         helpers = [x, y, z, w]
@@ -93,7 +104,7 @@ def evaluate(path):
                 b.push(node.move)
             result = b.outcome(claim_draw=True)
             require(
-                votes > old
+                (full if adaptive else votes) > old
                 and result
                 and game.headers["Result"] == result.result()
                 and game.headers["Termination"] == result.termination.name,
@@ -112,7 +123,7 @@ def evaluate(path):
         "pairs_won": up,
         "pairs_lost": down,
         "sign_test_p": p,
-        "five_way_moves": votes,
+        **({"full_search_moves": full} if adaptive else {"five_way_moves": votes}),
         "reviews": reviewed,
         "changes": changed,
         "mean_elapsed_ms": {
@@ -129,4 +140,6 @@ def evaluate(path):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("path", nargs="?", type=Path, default=FOLDER / "match.pgn")
-    print(json.dumps(evaluate(cli.parse_args().path), indent=2))
+    cli.add_argument("--adaptive", action="store_true")
+    args = cli.parse_args()
+    print(json.dumps(evaluate(args.path, args.adaptive), indent=2))

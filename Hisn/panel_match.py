@@ -28,7 +28,11 @@ def trial(index):
     return play("stockfish", index)
 
 
-def play(rival, index=None):
+def adaptive_trial(index):
+    return play("stockfish", index, True)
+
+
+def play(rival, index=None, adaptive=False):
     extended = index is not None
     title, line = LINES[TRIAL[index]] if extended else ("French Advance", OPENING)
     threads, ms = (5, 280) if extended else (3, MS)
@@ -51,6 +55,7 @@ def play(rival, index=None):
         ):
             raise RuntimeError((home.id, away.id))
         home.configure({"OwnBook": not extended, "Fusion": True})
+        home.configure({"FusionMinMs": 1000 if adaptive else 250})
         for e in (home, away):
             e.configure(
                 {
@@ -75,7 +80,7 @@ def play(rival, index=None):
                 MoveTimeMs=str(ms),
                 Threads=str(threads),
                 HashMB="96",
-                Fusion="on",
+                Fusion="adaptive" if adaptive else "on",
                 OwnBook="off" if extended else "Hisn only",
                 Syzygy="3-5",
                 Ponder="off",
@@ -104,9 +109,16 @@ def play(rival, index=None):
             g.headers["Result"] = b.result(claim_draw=True)
             g.headers["Termination"] = outcome.termination.name if outcome else "Ply cap"
             print(rival, i + 1, b.ply(), g.headers["Result"], flush=True)
-            if extended and not any(
-                "Hisn fusion " in n.comment and len(n.comment.split("Hisn fusion ")[1].split()) == 7
-                for n in g.mainline()
+            if adaptive and not any("Hisn full threads 5" in n.comment for n in g.mainline()):
+                raise ValueError("Expected full search")
+            if (
+                extended
+                and not adaptive
+                and not any(
+                    "Hisn fusion " in n.comment
+                    and len(n.comment.split("Hisn fusion ")[1].split()) == 7
+                    for n in g.mainline()
+                )
             ):
                 raise ValueError("Five active engines required")
             games.append(str(g))
@@ -118,9 +130,14 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, default=Path("panel.pgn"))
     cli.add_argument("--workers", type=int, choices=range(1, 5), default=3)
     cli.add_argument("--five-engines", action="store_true")
+    cli.add_argument("--adaptive", action="store_true")
     args = cli.parse_args()
     with args.out.open("x", encoding="utf-8") as f, ThreadPoolExecutor(args.workers) as pool:
-        groups = pool.map(trial, range(len(TRIAL))) if args.five_engines else pool.map(play, RIVALS)
+        groups = (
+            pool.map(adaptive_trial if args.adaptive else trial, range(len(TRIAL)))
+            if args.five_engines or args.adaptive
+            else pool.map(play, RIVALS)
+        )
         for j, group in enumerate(groups):
             if j:
                 f.write("\n")

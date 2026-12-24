@@ -104,11 +104,11 @@ class FusionTests(unittest.TestCase):
         b = chess.Board()
         e.use_book = False
         messages = []
-        limit = chess.engine.Limit(time=0.4)
+        limit = chess.engine.Limit(time=1.0)
         e.prepare_reply(b, 1)
         chosen = e.choose(b, limit, None, messages.append)
         self.assertIsNone(e.background)
-        self.assertEqual(limit.time, 0.4)
+        self.assertEqual(limit.time, 1.0)
         self.assertIn(chosen, b.legal_moves)
         report = next(line for line in messages if line.startswith("info string Hisn fusion"))
         self.assertEqual(len(report.split()), 9)

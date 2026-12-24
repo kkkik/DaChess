@@ -44,7 +44,7 @@ def diagnostic_filter(record):
 
 logging.getLogger("chess.engine").addFilter(diagnostic_filter)
 
-VERSION = "8.0.1 Beatrice"
+VERSION = "8.1 Beatrice"
 ROOT = Path(__file__).resolve().parent
 DEFAULT_THREADS = min(8, os.cpu_count() or 1)
 
@@ -230,6 +230,7 @@ class Hisn:
         self.sf = None
         self.background = None
         self.use_book = True
+        self.fusion_min_ms = 1000
         self.tb = chess.syzygy.open_tablebase(str(tables.DIRECTORY)) if tables.available() else None
         self.coverage = tables.coverage(self.tb)
         self.six_count = six_tables.attach(self.tb) if os.getenv("HISN_TABLE_LIMIT") != "5" else 0
@@ -283,7 +284,7 @@ class Hisn:
         self.cancel_reply()
         if self.sf and not board.is_game_over(claim_draw=True):
             try:
-                self.panel.route(seconds >= 0.25)
+                self.panel.route(seconds * 1000 >= self.fusion_min_ms)
                 target = board.copy()
                 if (
                     self.prediction
@@ -428,7 +429,9 @@ class Hisn:
                     )
                     return line[0]
         if self.sf and not self.stop.is_set():
-            use_panel = self.panel.route(fusion.eligible(limit, roots, len(moves)))
+            use_panel = self.panel.route(
+                fusion.eligible(limit, roots, len(moves), self.fusion_min_ms)
+            )
             if limit is not None:
                 elapsed = monotonic() - start
                 if limit.time is not None:
@@ -437,6 +440,8 @@ class Hisn:
                 if getattr(limit, field) is not None:
                     setattr(limit, field, max(0.001, getattr(limit, field) - elapsed))
             try:
+                if self.panel.ready and not use_panel and limit and limit.time is not None:
+                    emit(f"info string Hisn full threads {self.panel.threads}")
                 if use_panel:
                     best = fusion.search(
                         self, board, moves, limit, clock(limit, board.turn), emit, info_line
@@ -516,6 +521,7 @@ class Hisn:
                     send("id author Hisn contributors")
                     if self.panel.others:
                         send("option name Fusion type check default true")
+                        send("option name FusionMinMs type spin default 1000 min 250 max 60000")
                     send("option name OwnBook type check default true")
                     if self.sf:
                         send(
@@ -542,7 +548,9 @@ class Hisn:
                     elif cmd == "setoption":
                         split = args.index("value") if "value" in args else len(args)
                         key = " ".join(args[1:split])
-                        if key.lower() == "ownbook":
+                        if key.lower() == "fusionminms":
+                            self.fusion_min_ms = max(250, min(60000, int(args[split + 1])))
+                        elif key.lower() == "ownbook":
                             self.use_book = args[split + 1].lower() == "true"
                         elif self.sf and key.lower() in (
                             "fusion",

@@ -19,12 +19,12 @@ def split(total, count=3):
     return (total - (count - 1) * side,) + (side,) * (count - 1)
 
 
-def eligible(limit, roots, count):
+def eligible(limit, roots, count, min_ms=250):
     """Avoid giving away search threads on tournament clocks or short requests."""
     return bool(
         limit
         and limit.time is not None
-        and limit.time >= 0.25
+        and limit.time * 1000 >= min_ms
         and limit.white_clock is None
         and limit.black_clock is None
         and not (limit.depth or limit.nodes or limit.mate)

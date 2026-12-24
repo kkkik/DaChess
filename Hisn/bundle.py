@@ -38,6 +38,7 @@ def build(out):
         "kqk.dtm",
         "krk.dtm",
         "highlights/Beatrice-7.1.pgn",
+        "highlights/Beatrice-8.1.pgn",
         "engines.json",
         "syzygy5.json",
         "syzygy6.json",
@@ -69,5 +70,5 @@ def build(out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("Beatrice-8.0.1.pyz"))
+    parser.add_argument("--out", type=Path, default=Path("Beatrice-8.1.pyz"))
     build(parser.parse_args().out)

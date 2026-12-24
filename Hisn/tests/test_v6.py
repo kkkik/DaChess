@@ -81,7 +81,7 @@ class VersionSixTests(unittest.TestCase):
         self.assertFalse(short.move_stack)
 
     def test_six_manifest(self):
-        self.assertEqual(len(six_tables.manifest()), 14)
+        self.assertEqual(len(six_tables.manifest()), 20)
         for name in six_tables.CLASSES:
             self.assertIn(name, set(chess.syzygy.tablenames(piece_count=6)))
             self.assertNotIn("P", name)

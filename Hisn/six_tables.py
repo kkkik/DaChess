@@ -12,7 +12,18 @@ import chess.syzygy
 import five
 import tables
 
-CLASSES = ("KBBvKBB", "KBBvKBN", "KBBvKNN", "KBNvKBN", "KBNvKNN", "KNNvKNN", "KRRvKRR")
+CLASSES = (
+    "KBBvKBB",
+    "KBBvKBN",
+    "KBBvKNN",
+    "KBNvKBN",
+    "KBNvKNN",
+    "KNNvKNN",
+    "KRRvKRR",
+    "KRBvKRB",
+    "KRBvKRN",
+    "KRNvKRN",
+)
 BASE = "https://tablebase.lichess.ovh/tables/standard/6-"
 FOLDER = tables.DIRECTORY.parent / "syzygy6"
 

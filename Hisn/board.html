@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>حِصن | Beatrice 8.0.1</title>
+<title>حِصن | Beatrice 8.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#131324;color:#fff4dc;font:16px/1.6 Tahoma,Arial,sans-serif}
@@ -60,14 +60,15 @@ h1{font-size:27px}#status{margin-bottom:8px}hr{margin:10px 0}}
 </style>
 __PIECES__
 <main>
-<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 8.0.1</em></h1><span id="id" dir="ltr"></span></header>
+<header><h1><span>♛</span> حِصن <em dir="ltr">Beatrice 8.1</em></h1><span id="id" dir="ltr"></span></header>
 <section>
 <div id="grid" aria-label="رقعة الشطرنج"></div>
 <aside>
 <h2 id="status" aria-live="polite">تحميل الرقعة…</h2>
 <select id="review" aria-label="مراجعة مباريات بياترس" disabled>
 <option value="">مباراتي</option>
-<option value="0">بياترس ضد Stockfish 19</option>
+<option value="3">بياترس 8.1 ضد Stockfish 19</option>
+<option value="0">بياترس 7.1 ضد Stockfish 19</option>
 <option value="1">بياترس ضد PlentyChess 8</option>
 <option value="2">بياترس ضد Reckless 0.9</option></select>
 <div id="study" hidden>
@@ -78,7 +79,7 @@ __PIECES__
 </div>
 <div id="settings">
 <label>وقت حِصن لكل نقلة<select id="time">
-<option value="1">ثانية</option><option value="5">٥ ثوانٍ</option>
+<option value="0.28">٢٨٠ ملّي ثانية</option><option value="1">ثانية</option><option value="5">٥ ثوانٍ</option>
 <option value="15" selected>١٥ ثانية</option><option value="30">٣٠ ثانية</option><option value="60">دقيقة</option><option value="120">دقيقتان</option></select></label>
 <label>طريقة البحث<select id="fusion"><option value="full">كامل المعالجة</option><option value="team" selected>دمج المحركات</option></select></label>
 <label>لونك بالمباراة الجديدة<select id="color"><option value="w">الأبيض</option><option value="b">الأسود</option></select></label>
@@ -98,9 +99,13 @@ __PIECES__
 const $=id=>document.getElementById(id);
 const glyph={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const result={"1-0":"فاز الأبيض","0-1":"فاز الأسود","1/2-1/2":"تعادل"};
-const games=__GAMES__, critical=[54,111,96];
+const games=__GAMES__, critical=[54,111,96,games[3].length-1];
 let reviewing=null, saved=null;
 let game, human="w", selected="", busy=false;
+function modeLabel(){
+  $("fusion").querySelector('[value="team"]').textContent=!game?.can_fuse?"دمج غير متاح":+$("time").value<1?"تلقائي • بحث سريع":"دمج "+game.team.length.toLocaleString("ar-EG")+" محركات";
+}
+$("time").onchange=modeLabel;
 function render(){
   const grid=$("grid"), last=game.moves.at(-1)||"";
   grid.replaceChildren();
@@ -120,7 +125,7 @@ function render(){
     btn.onclick=()=>pick(s);grid.append(btn);
   }
   $("id").textContent=game.engine;
-  $("fusion").querySelector('[value="team"]').textContent=game.can_fuse?"دمج "+game.team.length.toLocaleString("ar-EG")+" محركات":"دمج غير متاح";
+  modeLabel();
   if(!game.can_fuse)$("fusion").value="full";
   $("fusion").querySelector('[value="team"]').disabled=!game.can_fuse;
   $("tip").textContent=game.engine.includes("Solo")?"وضع Solo أضعف بكثير. شغّل install.py لتفعيل Stockfish.":"اضغط على القطعة ثم على المربّع المطلوب.";
@@ -227,7 +232,7 @@ $("export").onclick=async()=>{
       body:JSON.stringify({moves:game.moves,seconds:+$("time").value,human,fusion:$("fusion").value==="team",export:true})});
     if(!r.ok)throw Error(r.status);
     const file=new Blob([(await r.json()).pgn],{type:"application/x-chess-pgn"});
-    const a=document.createElement("a");a.download="Beatrice-8.0.1.pgn";a.href=URL.createObjectURL(file);a.click();
+    const a=document.createElement("a");a.download="Beatrice-8.1.pgn";a.href=URL.createObjectURL(file);a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }catch(e){$("status").textContent="تعذّر حفظ المباراة"}
 };

@@ -40,7 +40,7 @@ class TestEight(unittest.TestCase):
         for size in (5, 3, 4, 5):
             e.panel.configure("Threads", str(size))
             output = []
-            choice = e.choose(b, chess.engine.Limit(time=0.4), None, output.append)
+            choice = e.choose(b, chess.engine.Limit(time=1.0), None, output.append)
             self.assertEqual(output[-1].split()[3], "fusion")
             self.assertEqual(len(output[-1].split()), 6 + size)
             self.assertEqual(choice.uci(), output[-1].split()[-1])
