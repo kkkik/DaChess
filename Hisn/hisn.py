@@ -147,9 +147,14 @@ def compact_position(board):
 
 
 def mate_now(board, moves):
-    """Fast direct checks near a boxed king. Inconclusive positions go to normal search."""
+    """Confirm immediate mates without searching every legal child.
+
+    Possible checks are direct attacks, uncovered sliding attacks, en passant
+    removing a second blocker or a rook check during castling. Always push a
+    candidate and test it against every legal evasion before returning.
+    """
     king = board.king(not board.turn)
-    if king is None or (chess.BB_KING_ATTACKS[king] & ~board.occupied).bit_count() > 2:
+    if king is None:
         return None
     straights = chess.BB_RANKS[king // 8] | chess.BB_FILES[king % 8]
     diagonals = chess.BB_DIAG_ATTACKS[king][0]
@@ -162,9 +167,23 @@ def mate_now(board, moves):
         diagonals | straights,
         0,
     )
+    ours = board.occupied_co[board.turn]
+    sliders = (
+        (straights & (board.rooks | board.queens)) | (diagonals & (board.bishops | board.queens))
+    ) & ours
+    uncover = 0
+    for square in chess.scan_forward(sliders):
+        between = chess.between(king, square) & board.occupied
+        if between.bit_count() == 1:
+            uncover |= between & ours
     for move in moves:
         kind = move.promotion or board.piece_type_at(move.from_square)
-        if chess.BB_SQUARES[move.to_square] & checks[kind]:
+        if (
+            chess.BB_SQUARES[move.to_square] & checks[kind]
+            or chess.BB_SQUARES[move.from_square] & uncover
+            or (kind == chess.PAWN and move.to_square == board.ep_square)
+            or (kind == chess.KING and board.is_castling(move))
+        ):
             board.push(move)
             try:
                 if board.is_checkmate():

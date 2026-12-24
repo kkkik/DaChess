@@ -1,8 +1,52 @@
-# ♜ حِصن | Hisn 6.0
+# حِصن بياترس | Hisn 7.1 Beatrice
 
-محرك شطرنج مجاني مفتوح المصدر مع رقعة عربية محلية وواجهة UCI. يجمع بين **Stockfish dev** و**PlentyChess 8.0.0** و**Reckless 0.9.0** لتحضير الافتتاحيات ومقارنة النقلات. يعتمد البحث الأساسي على Stockfish. هذا المجلد مستقل عن تطبيق DaChess على iOS.
+محرك شطرنج حر برخصة [GPL-3.0 أو أحدث](LICENSE) مع رقعة عربية على جهازك وواجهة UCI. يعتمد البحث الأساسي على **Stockfish dev**. في وضع «ثلاثي» يستعين أيضًا بـ **PlentyChess 8.0.0** و**Reckless 0.9.0** للتحقق من البدائل. هذا المجلد مستقل عن تطبيق DaChess على iOS.
 
-**حِصن ٦ أمام Stockfish 19 في ٣٢ مباراة سريعة** حقق فوزًا واحدًا بالأبيض و٣١ تعادلًا بلا خسارة. أنهى [المباراة رقم ٢٧](highlights/Hisn-6-win.pgn) بالنقلة `65.Qg7#`. كانت الحصيلة ١٦٫٥ مقابل ١٥٫٥. لا تكفي هذه العيّنة لإثبات تفوّق ثابت أو تصنيف ٥٠٠٠ Elo.
+**[نزّل الكود](https://github.com/kkkik/DaChess/archive/refs/heads/hisn-engine.zip)** وافتح مجلّد `Hisn`. شغّل `python3 start.py` أو `py -3 start.py` على Windows. لتثبيت كل جداول النهايات المدعومة أضف الخيار `--six`. يتطلب التثبيت الأول اتصالًا بالإنترنت.
+
+## جرّب النقلات الحاسمة
+
+على الرقعة، افتح قائمة «مباراتي» واختر خصمًا، ثم اضغط «لحظة حاسمة». جرّب إيجاد النقلة واضغط «التالية» لكشفها. يمكنك الرجوع إلى «مباراتي» أو اختيار «العب من هنا» لاستبدال لعبتك الحالية واللعب من الوضعية المعروضة. احفظ مباراتك أولًا إذا كنت تريد الاحتفاظ بها.
+
+تتطابق [المباريات الثلاث المختارة للفيديو](highlights/Beatrice-7.1.pgn) مع الجولات ٩ و٢٠ و٢٥ من سجلات الخصوم أدناه. تشتمل على الساعات والنقلات الافتتاحية المحددة مسبقًا. المؤشر في الفيديو تحليل لاحق من منظور الأبيض باستخدام Stockfish 19 بحد ١١٥ ألف عقدة للوضعية.
+
+| الخصم | لون بياترس | نقلة للتجربة | النهاية |
+|---|---|---|---|
+| Stockfish 19 | أبيض | `28.Rxb5` | `48.h8=Q#` |
+| PlentyChess 8 | أسود | `56...Rxg1` | `68...Qg2#` |
+| Reckless 0.9 | أبيض | `49.a8=Q` | `55.Rg8#` |
+
+## نتائج اختبار ٧٫١ يوم ٢٣ ديسمبر ٢٠٢٦
+
+| الخصم وسجل اللعب | فوز بياترس | تعادل | خسارة | نقاط بياترس |
+|---|---:|---:|---:|---:|
+| [Stockfish 19](benchmarks/7.1/stockfish.pgn) | 4 | 26 | 2 | 17/32 |
+| [PlentyChess 8.0.0](benchmarks/7.1/plentychess.pgn) | 9 | 23 | 0 | 20.5/32 |
+| [Reckless 0.9.0](benchmarks/7.1/reckless.pgn) | 7 | 25 | 0 | 19.5/32 |
+| **الإجمالي** | **20** | **74** | **2** | **57/96** |
+
+حصدت بياترس ٥٩٫٣٨٪ من النقاط. فازت ١٩ مرة بكش مات ومرة بانتهاء وقت PlentyChess في الجولة ٩. سجّلت ١٧ فوزًا بالأبيض و٣ بالأسود. أمام Stockfish 19 تحديدًا، انتهت ١٤ مواجهة مزدوجة بالتساوي وحسمت بياترس مواجهتين. فرق الأداء المرصود نحو ٢٢ نقطة Elo، مع `p = 0.50` في اختبار الإشارة ثنائي الطرف. لا تكفي العيّنة لإثبات تفوّق ثابت.
+
+لعبت [نسخة الاختبار](https://github.com/kkkik/DaChess/tree/9bd527d9f91e6ae94a2a87638e4ef8fd8345d699/Hisn) من ١٦ وضعية متطابقة لكل خصم، مرة بكل لون. لكل طرف ٥ ثوانٍ للمباراة مع زيادة ٨٠ ملّي ثانية للنقلة وخيط معالجة واحد و٩٦ ميبيبايت لذاكرة البحث وجداول Syzygy حتى ٥ قطع. جرت ٦ مباريات بالتوازي على جهاز مشترك، مع احتساب وقت الاتصال بالعملية. أوقفنا كتاب الافتتاحيات والمساعدين والتفكير أثناء دور المنافس. استخدمت بياترس `Stockfish dev-20261223-2f24354c`. لا تعزل النتيجة أثر كود حِصن عن فرق نسخة Stockfish.
+
+### كيف حُسب الإيلو
+
+وصل [تقدير الأداء المحلي](benchmarks/7.1/performance.json) إلى **٣٨٤٤٫٦ Elo**. اعتمدنا أرقام [CCRL Blitz في ٢٢ ديسمبر ٢٠٢٦](https://computerchess.org.uk/404/rating_list_all.html) لخيط واحد بالترتيب أعلاه، وهي ٣٧٩٣ و٣٧٧٣ و٣٧٧٠. تجد [أداة الحساب](performance.py) قيمة R التي تجعل متوسط النتيجة المتوقعة `1 / (1 + 10^((opponent - R)/400))` يساوي ٥٧ من ٩٦. عند إعادة سحب الافتتاحيات ٢٠ ألف مرة، مع إبقاء المباريات الست لكل افتتاحية معًا، تراوح المجال الأوسط ٩٥٪ بين ٣٨١١ و٣٨٨٣.
+
+هذا تقدير مشروط بالخصوم والافتتاحيات. لا يشمل المجال أثر اختلاف العتاد أو فرق الزمن عن [زمن القائمة البالغ دقيقتين مع ثانية إضافية](https://computerchess.org.uk/404/about.html). لا يمثّل تصنيفًا رسميًا للمحرك أو للاعب بشري، ولا يدعم ادعاء ٥٠٠٠ Elo.
+
+## ما تغيّر في بياترس
+
+- **خبرة الإصدارات ١ إلى ٦**. فحص [برنامج الدمج](lineage.py) ١٨٤ مباراة سابقة وحدّد ٥٢ وضعية اختلفت فيها النقلات خارج الكتب القديمة. فحص كل وضعية ببحث حر من ١٫٧ مليون عقدة ثم مقارنة بين البدائل من ١٫٨ مليون عقدة. اجتازت ٩ وضعيات الشرطين. [السجل الكامل](lineage.json) يحفظ أيضًا أسباب القرار من خلال الدرجات والخطوط والبدائل في ٤٣ وضعية استُبعدت. احتفظنا بمحركات البحث والجداول السابقة واستخدمنا سجلات الإصدارات القديمة دون تشغيل ست نسخ في وقت واحد.
+- **مقارنة الاقتراحات**. في اللعب السريع يمكن استخدام نقلة تاريخية معتمدة مباشرة. إذا اختلفت اقتراحات المحركات الثلاثة في بحث أطول، يجوز ترشيح البديل التاريخي بشرط أن يدعمه مساعد حيّ. يعود القرار إلى مقارنة المحرك الأساسي ضمن الزمن المتبقي. لا تتجاوز هذه الآلية ماتًا رابحًا أعلنه البحث الأساسي.
+- **حسم المات**. بعد السلسلة وسّعنا فحص المات الفوري ليشمل الترقية والكش المكتشف والتبييت والأخذ بالتجاوز. أعدنا فحص ٩٧٦٧ وضعية لعب للطرفين من السجلات. التقط الفحص كل حالات المات المباشر الـ٢١، وفي حالة واحدة اختار ماتًا آخر بالنقلة نفسها. لم نغيّر النقلات المسجّلة.
+- **النهايات**. حافظت بياترس على النتيجة الصحيحة في [٣٠٠ وضعية بخمس قطع](benchmarks/7.1/five.csv) و[١٧٥ وضعية بست قطع](benchmarks/7.1/six.csv). حصل Stockfish 19 مع الجداول نفسها على النتيجة الكاملة أيضًا. هذا اختبار لنقلة واحدة من كل وضعية، بحد ٥٠٠ عقدة وخيط واحد و١٦ ميبيبايت لذاكرة البحث. تغطي حزمة الست قطع الفئات السبع المذكورة أدناه.
+
+### تجربة البحث الثلاثي يوم ٢٤ ديسمبر ٢٠٢٦
+
+لعبت النسخة النهائية [ست مباريات إضافية](benchmarks/7.1/panel.pgn) من وضعية واحدة في الدفاع الفرنسي بعد `9...Rc8`، مرة بكل لون ضد كل خصم. طلبنا ٣٥٠ ملّي ثانية للنقلة وخصصنا ٣ خيوط و٩٦ ميبيبايت لكل طرف وجداول حتى خمس قطع. اخترنا هذه الوضعية لاختبار سجل الإصدارات السابقة. كان الكتاب متاحًا لبياترس وحدها. لعبت النقلة التاريخية `10.h3` في كل مرة لعبت فيها بالأبيض.
+
+انتهت المباريات الست بالتعادل، خمس منها بالتكرار وواحدة لأن القطع المتبقية لا تكفي للمات. سجّل المحرك ٢١٦ قرارًا ثلاثيًا. أعاد فحص البديل ١٥ مرة وغيّر اختياره مرتين. تَظهر الاقتراحات في تعليقات `Hisn fusion` بترتيب Stockfish وPlentyChess وReckless، ثم نمط القرار والنقلة النهائية. يقيس هذا الاختبار عمل الدمج الفعلي في وضعية محددة. استبعدناه من حساب الإيلو.
 
 ## التشغيل على الكمبيوتر
 
@@ -37,7 +81,7 @@ py -3 start.py
 
 تحتفظ أداة التثبيت بنسخة Stockfish 19 المستقرة وتحاول إضافة نسخة التطوير التجريبية `2f24354c`. قد تنتهي صلاحية رابط نسخة التطوير. في هذه الحالة تعتمد الرقعة على النسخة المستقرة. راجع اسم المحرك الظاهر على الرقعة لمعرفة النسخة المستخدمة.
 
-## مقارنة الإصدارين ضد Stockfish 19
+## أرشيف الإصدارين ٥ و٦ أمام Stockfish 19
 
 | إصدار حِصن وسجل المباريات | فوز | تعادل | خسارة | نقاط حِصن من ٣٢ |
 |---|---:|---:|---:|---:|
@@ -114,7 +158,7 @@ py -3 start.py
 
 ## كيف يختار النقلة
 
-1. في مباريات الساعة، ومنها الاختبار المنشور، تتولى نسخة Stockfish التطويرية البحث بكل الخيوط المتاحة. عمل المساعدان في التحضير المسبق فقط. يُفعّل هذا المسار أيضًا عند طلب نقلات سريعة جدًا أو عند تحديد العمق أو عدد العقد أو النقلات المسموح بها.
+1. في مباريات الساعة تتولى نسخة Stockfish التطويرية البحث بكل الخيوط المتاحة. يُفعّل هذا المسار أيضًا عند طلب نقلات سريعة جدًا أو عند تحديد العمق أو عدد العقد أو النقلات المسموح بها.
 2. يحتوي [الكتاب الأساسي](repertoire.json) على ١٣٢ وضعية. أضاف [التحليل الثلاثي](trio.json) ١٠١ وضعية تشمل مع الكتاب الأساسي ردودًا على جميع النقلات الأولى العشرين. بحث المحرك الرئيسي ١٫٥ مليون عقدة لكل وضعية جديدة وكل مساعد ٣٥٠ ألفًا. عند اتفاق المساعدين على بديل، أعاد المحرك الرئيسي المقارنة بميزانية ٢٫٤ مليون عقدة. يقتصر الكتاب عادة على النقلات ذات الميزانية المقدرة بثانية أو أقل.
    أضفنا في الإصدار الخامس [١٤٢ وضعية متابعة](continuations.json) من تحليل ٣٢ خطًا باللونين، مع بحث بمليوني عقدة لكل وضعية جديدة. راجعنا الخسارات الأربع للإصدار السابق، واحتفظنا [ببديل واحد](defense.json) اجتاز فحصين منفصلين. يبقى الموقف غير مريح بعد التعديل.
 3. في وضع **ثلاثي**، عند تخصيص ربع ثانية على الأقل للنقلة وتوفّر ٣ خيوط أو أكثر، تبدأ المحركات معًا. إذا اقترح المساعدان النقلة البديلة نفسها وبقي وقت كافٍ، يقارن المحرك الرئيسي بين النقلتين. تبقى الأولوية لكش مات مؤكد. عند استخدام ٨ خيوط، يأخذ المحرك الرئيسي ٦ ويحصل كل مساعد على خيط واحد.
@@ -141,7 +185,26 @@ The last command starts UCI. Choose the environment's interpreter with the absol
 
 To supply existing binaries, set `HISN_STOCKFISH`, `HISN_PLENTYCHESS` and `HISN_RECKLESS` to their full executable paths. Otherwise use `python install.py` for Stockfish and tables, `python partners.py` for helpers and `python endings.py` for local mate tables. On compatible x86-64 machines, `python partners.py --arch avx2` explicitly requests AVX2. Use `--arch generic` for older x86-64 hardware. Keep local binaries and generated table files out of Git.
 
-## Reproduce the version 6 tests
+## Verify Beatrice 7.1
+
+Run from this directory with the virtual environment activated. Replaying the PGN files and computing the estimate only requires the Python dependencies. The engine tournament requires all three engine families, the pinned Stockfish dev build and the five-piece tables. To repeat the clock test with the same search logic, run the two commands involving the my-series folder from [the test build](https://github.com/kkkik/DaChess/tree/9bd527d9f91e6ae94a2a87638e4ef8fd8345d699/Hisn). Time-limited play varies across runs. Choose fresh output names.
+
+```sh
+python performance.py
+python rating.py benchmarks/7.1/stockfish.pgn
+python lineage.py --workers 4 --out rebuilt-lineage.json
+python series.py --workers 6 --out my-series
+python performance.py my-series
+python panel_match.py --out my-panel.pgn
+python audit_five.py --verify benchmarks/7.1/five.csv
+python audit_six.py --verify benchmarks/7.1/six.csv
+```
+
+The live panel and its replay tests require the current release. The final command requires all seven extra six-piece classes. The PGN verifier checks engine identities, controls, move legality, recorded clocks, paired openings and results. For the single flag, the final overrun itself was not recorded, so validation uses the declared timeout and checks the side to move and material.
+
+## Earlier version 6 protocol
+
+To repeat the original comparison, use [the version 6 checkout](https://github.com/kkkik/DaChess/tree/6f3b6a1f61aeedc0d46821fde90ff86d57f6caab/Hisn). Running the commands from this release instead compares Beatrice against the earlier baseline.
 
 Install the [version 5 code](https://github.com/kkkik/DaChess/tree/262f640ad054b460fa7188089b6a925b12642bb5/Hisn) separately with its five-piece tables and the same pinned development engine. Replace `/path/to/v5/hisn.py` with its script path. Run from this folder inside the virtual environment. Use new output paths for each run.
 
@@ -173,7 +236,7 @@ python clock_match.py --gambits --workers 1 --threads 4 --seconds 4 --inc 0.06 -
 
 Use fresh output names. For the comparison, install [Hisn 4.0](https://github.com/kkkik/DaChess/tree/d12ac52595022976340df02dc0c324253c408af9/Hisn) separately with the same dev build and just its original three- and four-piece tables. Run `python compare_four.py --previous /path/to/v4/hisn.py --nodes 500 --out prior500.csv` and repeat with 10000 nodes and another output path. The last three clock commands replay earlier opening sets with the current engine. Clock matches vary by scheduling and hardware. The validation script replays the recorded moves, verifies results, checks paired openings and verifies the recorded fusion choices. Draws are claimed as soon as available. Games still open after 500 plies count as unfinished.
 
-With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 6.0"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
+With all three engines installed, `python train_openings.py --workers 4 --out rebuilt.json` regenerates the additional positions. For offline study, `python build_book.py --workers 2 --out new-book.json` rebuilds the repertoire in a separate file. `python learn.py my-games.pgn --player "Hisn 7.1 Beatrice"` writes local suggestions to review.json, which Hisn reads on restart. The review scans losses and verifies at most five candidate mistakes per game using two searches of 2.5 million nodes each. Only a confirmed improvement of at least 20 centipawns is retained. No background uploads or automatic online training.
 
 ### Earlier single-engine experiments
 

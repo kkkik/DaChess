@@ -6,6 +6,7 @@ from time import monotonic
 import chess.engine
 
 import partners
+import repertoire
 
 FAILURES = (chess.engine.EngineError, OSError, TimeoutError, ValueError)
 
@@ -156,13 +157,16 @@ class Panel:
         return votes
 
 
-def challenge(votes, primary, score):
-    if len(votes) != 2 or votes[0] != votes[1] or votes[0] == primary:
+def challenge(votes, primary, score, history=None):
+    """An old move must have live support and cannot break current agreement."""
+    if len(votes) != 2 or primary in votes:
         return None
     # Never overrule a reported forced win with a majority vote.
     if score is not None and score.is_mate() and score.mate() > 0:
         return None
-    return votes[0]
+    if votes[0] == votes[1]:
+        return votes[0]
+    return history if history in votes else None
 
 
 def search(owner, board, moves, limit, budget, emit, encode):
@@ -170,6 +174,7 @@ def search(owner, board, moves, limit, budget, emit, encode):
     panel = owner.panel
     start = monotonic()
     deadline = start + limit.time
+    prior = repertoire.advisor(board, moves) if owner.use_book else None
     panel.start(board, owner.game, budget * 0.62, owner.stop)
     votes = None
     candidate = None
@@ -184,7 +189,7 @@ def search(owner, board, moves, limit, budget, emit, encode):
                 if "depth" in info or "score" in info:
                     emit(encode(info, board.turn))
                 # Keep the original search running through agreement. Interrupt
-                # only when both independent helpers have the same alternative.
+                # only when the alternative passes the live support check.
                 if (
                     votes is None
                     and monotonic() - start >= budget * 0.65
@@ -195,7 +200,9 @@ def search(owner, board, moves, limit, budget, emit, encode):
                     votes = panel.collect(moves)
                     last = info["pv"][0]
                     score = info.get("score")
-                    candidate = challenge(votes, last, score.pov(board.turn) if score else None)
+                    candidate = challenge(
+                        votes, last, score.pov(board.turn) if score else None, prior
+                    )
                     if candidate and deadline - monotonic() >= 0.035:
                         active.stop()
             answer = active.wait()
@@ -210,7 +217,7 @@ def search(owner, board, moves, limit, budget, emit, encode):
     if len(votes) != 2:
         emit("info string Hisn unavailable helpers, using main search")
         return primary
-    rival = challenge(votes, primary, score.pov(board.turn) if score else None)
+    rival = challenge(votes, primary, score.pov(board.turn) if score else None, prior)
     choice = primary
     decision = "agreement" if primary in votes else "anchor"
     left = deadline - monotonic() - 0.004

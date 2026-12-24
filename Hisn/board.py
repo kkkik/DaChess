@@ -55,6 +55,9 @@ def state(engine, request):
                 info["source"] = "مقارنة مباشرة" if "verified" in line else "تحليل ثلاثي"
                 if len(line.split()) == 9:
                     info["votes"] = line.split()[4:7]
+            elif line.startswith("info string Hisn lineage"):
+                info["source"] = "مراجعة الإصدارات السابقة"
+                info["depth"] = int(line.split()[-1])
             elif line.startswith("info string Hisn review"):
                 info["source"] = "نقلة من مراجعة سابقة"
                 info["depth"] = int(line.split()[-1])
@@ -128,6 +131,17 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def highlights():
+    """Only UCI moves are embedded in the page, never comments or PGN tags."""
+    with (ROOT / "highlights" / "Beatrice-7.1.pgn").open(encoding="utf-8") as stream:
+        games = []
+        while game := chess.pgn.read_game(stream):
+            if game.errors or not game.end().board().is_checkmate():
+                raise ValueError("Invalid replay")
+            games.append([m.uci() for m in game.mainline_moves()])
+        return games
+
+
 def serve(engine):
     server = HTTPServer(("127.0.0.1", 0), Handler)
     server.engine = engine
@@ -137,6 +151,8 @@ def serve(engine):
         (ROOT / "board.html")
         .read_text(encoding="utf-8")
         .replace("__TOKEN__", server.token)
+        .replace("__PIECES__", (ROOT / "pieces.svg").read_text(encoding="utf-8"))
+        .replace("__GAMES__", json.dumps(highlights()))
         .encode()
     )
     return server

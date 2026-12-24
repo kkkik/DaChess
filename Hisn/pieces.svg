@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+<defs>
+  <g id="base">
+    <path d="M25 74 Q20 74 19 79 L16 86 Q15 89 19 89 H81 Q85 89 84 86 L81 79 Q80 74 75 74 Z"/>
+    <path d="M25 81 H75" fill="none" stroke="currentColor" stroke-width="2.5"/>
+  </g>
+  <g id="pc-p">
+    <path d="M31 73 C37 66 41 56 41 48 C26 40 31 18 50 18 C69 18 74 40 59 48 C59 56 63 66 69 73 L72 77 L75 86 Q76 89 72 89 H28 Q24 89 25 86 L28 77 Z"/>
+    <path d="M39 50 H61 M32 77 H68" fill="none" stroke="currentColor" stroke-width="3.3"/>
+  </g>
+  <g id="pc-r">
+    <path d="M20 14 H32 V25 H44 V14 H56 V25 H68 V14 H80 V35 L68 44 L70 68 L76 74 H24 L30 68 L32 44 L20 35 Z"/>
+    <path d="M24 35 H76 M32 44 H68 M30 67 H70" stroke="currentColor" fill="none" stroke-width="3"/>
+    <path d="M47 57 Q50 50 53 57 V63 H47 Z" fill="currentColor" stroke="none"/>
+    <use href="#base"/>
+  </g>
+  <g id="pc-n">
+    <path d="M24 74 C24 60 42 56 42 43 L31 48 L24 56 L13 53 L11 45 L29 22 L31 12 L43 17 L55 10 L56 19 C74 24 81 42 77 61 L74 74 Z"/>
+    <path d="M55 29 C70 39 70 58 60 66 M42 43 L48 38 M17 46 L19 44" stroke="currentColor" fill="none" stroke-width="3.5"/>
+    <path d="M30 34 L38 29 L37 35 L31 36 Z" fill="currentColor" stroke="none"/>
+    <use href="#base"/>
+  </g>
+  <g id="pc-b">
+    <path d="M29 73 Q39 65 40 55 C19 39 40 26 50 16 C60 26 81 39 60 55 Q61 65 71 73 Z"/>
+    <circle cx="50" cy="13" r="5"/>
+    <path d="M62 29 L48 43 M35 55 H65 M36 62 H64" stroke="currentColor" fill="none" stroke-width="4"/>
+    <use href="#base"/>
+  </g>
+  <g id="pc-q">
+    <path d="M16 28 L34 43 L32 21 L46 39 L50 13 L54 39 L68 21 L66 43 L84 28 L68 58 Q65 65 73 74 H27 Q35 65 32 58 Z"/>
+    <circle cx="15" cy="26" r="4.5"/><circle cx="31" cy="19" r="4.5"/>
+    <circle cx="50" cy="12" r="4.5"/><circle cx="69" cy="19" r="4.5"/>
+    <circle cx="85" cy="26" r="4.5"/>
+    <path d="M32 57 Q50 51 68 57 M33 65 Q50 60 67 65" fill="none" stroke="currentColor" stroke-width="3.5"/>
+    <use href="#base"/>
+  </g>
+  <g id="pc-k">
+    <path d="M50 8 V28 M42 15 H58" stroke-width="5.5"/>
+    <path d="M31 74 Q36 67 32 59 C2 34 28 20 43 36 Q39 27 50 22 Q61 27 57 36 C72 20 98 34 68 59 Q64 67 69 74 Z"/>
+    <path d="M34 58 Q50 52 66 58 M35 66 Q50 61 65 66 M43 36 Q48 40 50 48 Q52 40 57 36" fill="none" stroke="currentColor" stroke-width="3.5"/>
+    <use href="#base"/>
+  </g>
+</defs>
+</svg>
