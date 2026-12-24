@@ -1,0 +1,17 @@
+{
+  "entries": {
+    "1b2rrk1/5p1p/1q3pb1/1p6/p2PB3/3QNP2/PP2R1PP/R6K b - -": {
+      "cp": -81,
+      "depth": 25,
+      "nodes": 2500562,
+      "opponent": "Hisn 1.0 + Stockfish 19",
+      "played": "b6e6",
+      "previous_cp": -137,
+      "pv": [
+        "e8d8",
+        "a1d1"
+      ],
+      "round": "6"
+    }
+  }
+}

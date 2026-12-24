@@ -1,0 +1,17 @@
+{
+  "entries": {
+    "r6r/5k1P/pp2p2R/3n1p2/2p2P2/P4K2/2PB2P1/1R6 b - -": {
+      "cp": -168,
+      "depth": 24,
+      "nodes": 2500335,
+      "opponent": "Stockfish 19",
+      "played": "c4c3",
+      "previous_cp": -226,
+      "pv": [
+        "a8d8",
+        "b1d1"
+      ],
+      "round": "12"
+    }
+  }
+}

@@ -1,0 +1,137 @@
+[
+  {
+    "round": 1,
+    "ply": 71,
+    "original": "g4f5",
+    "selected": "a6c8",
+    "reference_cp": 0,
+    "selected_cp": 1,
+    "delta_cp": 1
+  },
+  {
+    "round": 4,
+    "ply": 114,
+    "original": "g7h7",
+    "selected": "g7h6",
+    "reference_cp": -296,
+    "selected_cp": -222,
+    "delta_cp": 74
+  },
+  {
+    "round": 6,
+    "ply": 38,
+    "original": "b2e2",
+    "selected": "g8h8",
+    "reference_cp": -17,
+    "selected_cp": -3,
+    "delta_cp": 14
+  },
+  {
+    "round": 7,
+    "ply": 31,
+    "original": "a1b1",
+    "selected": "h4h5",
+    "reference_cp": 40,
+    "selected_cp": 41,
+    "delta_cp": 1
+  },
+  {
+    "round": 7,
+    "ply": 39,
+    "original": "e1f2",
+    "selected": "d3d2",
+    "reference_cp": -267,
+    "selected_cp": 17,
+    "delta_cp": 284
+  },
+  {
+    "round": 7,
+    "ply": 47,
+    "original": "f6g8",
+    "selected": "h3c3",
+    "reference_cp": 27,
+    "selected_cp": 18,
+    "delta_cp": -9
+  },
+  {
+    "round": 8,
+    "ply": 58,
+    "original": "c8c7",
+    "selected": "c8b8",
+    "reference_cp": -621,
+    "selected_cp": -568,
+    "delta_cp": 53
+  },
+  {
+    "round": 10,
+    "ply": 116,
+    "original": "g4g3",
+    "selected": "g2b2",
+    "reference_cp": 0,
+    "selected_cp": 0,
+    "delta_cp": 0
+  },
+  {
+    "round": 11,
+    "ply": 73,
+    "original": "c6a6",
+    "selected": "h5h6",
+    "reference_cp": 0,
+    "selected_cp": 0,
+    "delta_cp": 0
+  },
+  {
+    "round": 13,
+    "ply": 41,
+    "original": "a1a3",
+    "selected": "c3d1",
+    "reference_cp": 74,
+    "selected_cp": 80,
+    "delta_cp": 6
+  },
+  {
+    "round": 14,
+    "ply": 40,
+    "original": "a6b7",
+    "selected": "h7h5",
+    "reference_cp": -56,
+    "selected_cp": -54,
+    "delta_cp": 2
+  },
+  {
+    "round": 15,
+    "ply": 21,
+    "original": "d4c6",
+    "selected": "c4b3",
+    "reference_cp": 69,
+    "selected_cp": 60,
+    "delta_cp": -9
+  },
+  {
+    "round": 15,
+    "ply": 51,
+    "original": "d1d2",
+    "selected": "a2a3",
+    "reference_cp": 65,
+    "selected_cp": 64,
+    "delta_cp": -1
+  },
+  {
+    "round": 15,
+    "ply": 71,
+    "original": "g3c7",
+    "selected": "e7c7",
+    "reference_cp": 3,
+    "selected_cp": 7,
+    "delta_cp": 4
+  },
+  {
+    "round": 16,
+    "ply": 76,
+    "original": "c2f2",
+    "selected": "c2b2",
+    "reference_cp": -6,
+    "selected_cp": -8,
+    "delta_cp": -2
+  }
+]

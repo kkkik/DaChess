@@ -1,0 +1,21 @@
+{
+  "games": 16,
+  "wins": 0,
+  "draws": 13,
+  "losses": 3,
+  "points": 6.5,
+  "pairs_won": 0,
+  "pairs_lost": 3,
+  "sign_test_p": 0.25,
+  "five_way_moves": 743,
+  "reviews": 59,
+  "changes": 15,
+  "mean_elapsed_ms": {
+    "Beatrice": 294.0,
+    "Stockfish": 294.2
+  },
+  "relative_elo": -65.9,
+  "reference": 3793,
+  "conditional_elo": 3727,
+  "caveat": "CCRL Blitz 2026-12-22 single-thread anchor. Different hardware, threads and time control. Small local sample only."
+}

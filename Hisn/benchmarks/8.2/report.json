@@ -1,0 +1,17 @@
+{
+  "wins": 5,
+  "draws": 19,
+  "losses": 0,
+  "games": 24,
+  "points": 14.5,
+  "book_moves": 82,
+  "new_book_moves": 2,
+  "paired_sign_p": 0.0625,
+  "reference": 3793,
+  "target": 4000,
+  "target_fraction": 0.76702,
+  "score_fraction": 0.60417,
+  "relative_elo": 73.5,
+  "conditional_performance": 3866,
+  "note": "Uncalibrated local clock with Hisn opening preparation. Reference: CCRL Blitz, 22 Dec 2026. No official rating."
+}
